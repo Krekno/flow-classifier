@@ -1,0 +1,63 @@
+seed: 42
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  runs: runs
+
+datasets:
+  cic-ids-2017:
+    enabled: true
+    glob: data/raw/cic-ids-2017/*.csv
+    timestamp_format: null          # DuckDB parses these as TIMESTAMP already
+    split_day:
+      val_date: "2017-07-06"        # Thursday
+      test_date: "2017-07-07"       # Friday
+  cic-unsw-nb15:
+    enabled: true
+    glob: data/raw/cic-unsw-nb15/CICFlowMeter.csv
+    timestamp_format: "%d/%m/%Y %I:%M:%S %p"
+    split_day:
+      val_date: "2015-02-17"
+      test_date: "2015-02-18"
+
+features:
+  include_protocol: true
+
+labels:
+  benign_values: ["benign"]
+  attempted_as_attack: true
+
+split:
+  # Primary temporal split: chronological within each source file.
+  val_frac: 0.15
+  test_frac: 0.15
+  primary: split_time               # split_time | split_day
+
+model:
+  type: random_forest
+  n_estimators: 150
+  max_depth: 25
+  min_samples_leaf: 50
+  max_leaf_nodes: 16384
+  max_features: sqrt
+  class_weight: balanced_subsample
+  bootstrap: true
+  n_jobs: 16
+  random_state: 42
+  sentinel: -999.0
+
+calibration:
+  method: isotonic
+  max_points: 200000                # cap calibration points for a small artifact
+
+threshold:
+  primary: f1                       # f1 | fpr_0.01 | fpr_0.001 | fixed
+  fixed: 0.5
+
+evaluation:
+  fpr_targets: [0.01, 0.001]
+
+duckdb:
+  memory_limit: "6GB"
+  threads: 8

@@ -1,6 +1,7 @@
 # Datasets and captures (never commit)
 /data/raw/*
 !/data/raw/datasets.txt
+/data/processed/
 *.csv
 *.parquet
 *.pcap
