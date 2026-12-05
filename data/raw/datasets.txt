@@ -1,0 +1,4 @@
+cic-ddos-2019 -- https://www.kaggle.com/datasets/rodrigorosasilva/cic-ddos2019-30gb-full-dataset-csv-files
+distrinet-cic-ids-2017 -- https://www.kaggle.com/datasets/dhoogla/distrinetcicids2017
+unsw-distrinet-cse-cic-ids-2018 -- https://www.kaggle.com/datasets/dhoogla/distrinetcsecicids2018
+cic-unsw-nb15 -- https://www.kaggle.com/datasets/yasserhessein/cic-unsw-nb15-augmented-dataset
