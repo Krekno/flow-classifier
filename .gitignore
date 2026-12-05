@@ -1,0 +1,33 @@
+# Datasets and captures (never commit)
+/data/raw/*
+!/data/raw/datasets.txt
+*.csv
+*.parquet
+*.pcap
+*.pcapng
+*.zip
+*.7z
+*.tar.gz
+
+# Models and run outputs
+/models/
+/runs/
+*.joblib
+*.pkl
+*.onnx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets, editor and OS files
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
