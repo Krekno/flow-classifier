@@ -449,6 +449,10 @@ trained or recalibrated on a sample of local traffic before use; a model trained
 in a different network is not safe even as a zero-shot detector. The full
 correlation tables and figures are in
 [`reports/feature-label-correlation.md`](../reports/feature-label-correlation.md).
+The attack-type breakdown shows the reversal is conditional: DoS has a positive
+packet-length signature in 2017 and 2018 but a negative one in UNSW, while
+Portscan is stable across 2017 and 2018. See
+[`reports/attack-type-correlation.md`](../reports/attack-type-correlation.md).
 
 ### 5.3 Calibration and operating point
 

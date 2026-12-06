@@ -74,8 +74,11 @@ python -m src.flowclassifier.cli eval-external `
   --data data/processed/cic-ids-2018-4m.parquet `
   --models runs/<run>/model.joblib
 
-# 8. Feature–malicious label correlation figures and report
+# 8. Feature-malicious label correlation figures and report
 python scripts/plot_feature_label_correlation.py
+
+# 9. Attack-type (family vs benign) correlation figures and report
+python scripts/plot_attack_type_correlation.py
 ```
 
 Useful options:
@@ -213,7 +216,11 @@ rank-biserial +0.889 on 2017 vs −0.510 on UNSW). See
 and `reports/figures/feature-label/`. Adversarial validation predicts dataset
 origin from the 77 features with ROC-AUC 1.0000 and accuracy 0.9999, confirming
 that the two environments are almost perfectly separable before any label is
-used.
+used. The attack-type breakdown shows that the shift is conditional rather than
+uniform: the DoS packet-length signature is positive in 2017 and 2018 but
+negative in UNSW, while Portscan is stable across 2017 and 2018. See
+[`reports/attack-type-correlation.md`](reports/attack-type-correlation.md) and
+`reports/figures/attack-type/`.
 
 This is the main scientific finding of the project: a strong in-distribution
 flow classifier is not a safe zero-shot cross-network detector. A standardized
@@ -375,6 +382,7 @@ src/flowclassifier/report.py      run summary generation
 src/flowclassifier/cli.py         command line entry point
 scripts/build_efc_summary.py      aggregate EFC runs into reports/efc/summary.md
 scripts/plot_feature_label_correlation.py  per-dataset correlation figures
+scripts/plot_attack_type_correlation.py    per-attack-family correlation figures
 requirements-efc.txt              optional EFC dependency (needs C++ build tools)
 tests/                            schema, pipeline, split-leakage, scorer tests
 ```

@@ -121,6 +121,7 @@ computed through the fitted sub-estimator.
 | RF-6 | Logistic LODO baseline | Standardized logistic regression | 150k source rows × 5 seeds | target test | `data/processed/baseline_logistic_lodo.json` |
 | RF-7 | External 2018 | all 4 RF artifacts | not refitted | 4M 2018 sample | `reports/external-2018/results.json` |
 | RF-8 | Feature–label correlation | univariate rank-biserial | 300k/dataset | same datasets | `reports/feature-label-correlation.csv` |
+| RF-9 | Attack-type correlation | univariate rank-biserial | 500k/dataset | family vs benign | `reports/attack-type-correlation.csv` |
 | EFC-1 | Chronological | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-181414_efc_time` |
 | EFC-2 | Cross-day | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-182846_efc_day` |
 | EFC-3 | LODO UNSW→2017 | single-class EFC | 100k UNSW benign | 200k 2017 test | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
@@ -453,6 +454,44 @@ Outputs: `reports/feature-label-correlation.md`,
 `reports/feature-label-correlation.csv` and
 `reports/figures/feature-label/`.
 
+### RF-9 — Attack-type correlation
+
+Each canonical attack family is compared with benign traffic only, using a
+500,000-row reservoir per dataset, a 200,000-row benign sample and up to 100,000
+attacks per family. Families with fewer than 50 attacks in the sample are
+reported but excluded from the statistics. Raw labels are collapsed into
+families (e.g. `DoS Hulk`, `DoS GoldenEye` and `DoS Slowloris` → `DoS`;
+`FTP-Patator` and `SSH-BruteForce` → `Brute Force`). The full mapping is in
+`reports/attack-type-label-map.csv`.
+
+| Dataset | Included families | Excluded families |
+|---|---|---|
+| CIC-IDS2017 | DoS, DDoS, Brute Force, Portscan, Web Attack, Botnet | Infiltration, Heartbleed |
+| CIC-UNSW-NB15 | Exploits, Fuzzers, Reconnaissance, Generic, DoS, Shellcode, Backdoor, Analysis, Worms | — |
+| CSE-CIC-IDS2018 | DoS, DDoS, Brute Force, Botnet, Portscan | Infiltration, Web Attack |
+
+The family signatures are not interchangeable:
+
+- **DoS** — the packet-length block is positive in 2017 and 2018
+  (`bwd_packet_length_std` +0.92 and +0.51) but negative in UNSW (−0.37).
+  `fwd_seg_size_min` runs +0.63 / −0.69 / +0.98, i.e. UNSW is the outlier.
+  `fwd_init_win_bytes` remains stable (+0.74 / +0.76 / +0.98).
+- **DDoS** — the signature is consistent across 2017 and 2018, just weaker:
+  `bwd_packet_length_std` +1.00 and +0.56.
+- **Portscan** — highly stable across 2017 and 2018: negative packet-length
+  correlations (`fwd_packet_length_mean` −0.90 / −0.89) and positive
+  `fwd_seg_size_min` (+0.68 / +0.91).
+- **Brute Force** — stable `fwd_seg_size_min` (+0.85 / +0.99) and
+  `fwd_init_win_bytes` (+0.76 / +0.98), but the timing/rate features reverse
+  (`flow_duration` +0.58 / −0.73).
+- **Botnet** — `subflow_bwd_bytes` is stable and negative (−0.90 / −0.77), while
+  `fwd_packet_length_mean` reverses (−0.64 / +0.38).
+
+The binary correlation in RF-8 therefore hides the real structure: the failure
+is family-specific conditional shift. Portscan and DDoS are portable; UNSW DoS
+is the clearest outlier. Outputs: `reports/attack-type-correlation.md`,
+`reports/attack-type-correlation.csv` and `reports/figures/attack-type/`.
+
 ## 4. EFC experiments
 
 The EFC is a benign-only single-class detector. Its threshold is always the 1%
@@ -685,6 +724,7 @@ python -m src.flowclassifier.cli lodo --split day --trees 100
 python -m src.flowclassifier.cli adversarial
 python -m src.flowclassifier.cli baseline --split day
 python scripts/plot_feature_label_correlation.py
+python scripts/plot_attack_type_correlation.py
 
 # External 2018
 python -m src.flowclassifier.cli sample-external --per-file 400000
@@ -708,9 +748,9 @@ python -m pytest -q
 
 ### Test status
 
-`python -m pytest -q` passes 26 tests, including schema validation, data
+`python -m pytest -q` passes 28 tests, including schema validation, data
 pipeline, split leakage, scorer behavior, external evaluation, the EFC
-experiment and the feature–label correlation diagnostics.
+experiment, and the binary and attack-type correlation diagnostics.
 
 ## 7. Limitations and threats to validity
 
