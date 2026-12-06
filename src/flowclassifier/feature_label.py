@@ -12,6 +12,7 @@ that is simply absent in one capture is not mistaken for a strong signal.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -54,7 +55,7 @@ def load_sample(
     """Load a reservoir sample of one dataset with the canonical features."""
     if max_rows <= 0:
         raise ValueError("max_rows must be positive")
-    columns = ["dataset", LABEL_COLUMN, *(features or FEATURE_COLUMNS)]
+    columns = ["dataset", LABEL_COLUMN, "original_label", *(features or FEATURE_COLUMNS)]
     select = ", ".join(f'"{column}"' for column in columns)
     query = f"""
         SELECT * FROM (
@@ -189,6 +190,144 @@ def compare_feature_label_stats(
 def dataset_info(key: str, label: str, frame: pd.DataFrame) -> DatasetInfo:
     attacks = int(pd.to_numeric(frame[LABEL_COLUMN], errors="coerce").eq(1).sum())
     return DatasetInfo(key=key, label=label, rows=len(frame), attacks=attacks)
+
+
+# Canonical families used to compare attack types across captures.  The raw
+# labels contain many sub-variants ("DoS Hulk", "DoS Slowloris - Attempted",
+# "FTP-Patator", ...); collapsing them makes the cross-dataset comparison
+# meaningful without hiding the original label in the CSV.
+ATTACK_TYPE_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("exploits", "Exploits"),
+    ("fuzzers", "Fuzzers"),
+    ("reconnaissance", "Reconnaissance"),
+    ("generic", "Generic"),
+    ("shellcode", "Shellcode"),
+    ("backdoor", "Backdoor"),
+    ("analysis", "Analysis"),
+    ("worms", "Worms"),
+    ("heartbleed", "Heartbleed"),
+)
+
+
+def canonical_attack_type(value: object) -> str:
+    """Map a raw CICFlowMeter label to a comparable attack family."""
+    text = re.sub(r"\s+", " ", str(value).strip()).lower()
+    if text in {"benign", "0", "normal"}:
+        return "Benign"
+    if text.startswith("ddos"):
+        return "DDoS"
+    if text.startswith("dos"):
+        return "DoS"
+    if "portscan" in text or "port scan" in text:
+        return "Portscan"
+    if text.startswith("web attack"):
+        return "Web Attack"
+    if text.startswith("botnet"):
+        return "Botnet"
+    if text.startswith("infiltration"):
+        return "Infiltration"
+    if "bruteforce" in text or "brute force" in text or "patator" in text:
+        return "Brute Force"
+    for prefix, name in ATTACK_TYPE_PREFIXES:
+        if text.startswith(prefix):
+            return name
+    return text.title()
+
+
+@dataclass(frozen=True)
+class AttackTypeResult:
+    """Long-form per-family statistics plus inclusion counts."""
+
+    stats: pd.DataFrame
+    counts: pd.DataFrame
+    skipped: pd.DataFrame
+
+
+def attack_type_stats(
+    frame: pd.DataFrame,
+    *,
+    features: list[str] | None = None,
+    sentinel: float = SENTINEL,
+    min_attacks: int = 50,
+    min_benign: int = 200,
+    max_benign: int = 200_000,
+    max_attacks_per_type: int = 100_000,
+    seed: int = 42,
+    label_column: str = "original_label",
+) -> AttackTypeResult:
+    """Compute per-feature association for each attack family vs benign.
+
+    Each family is compared only with benign flows, so the result describes the
+    family signature rather than a one-vs-rest multiclass boundary.  Families
+    below ``min_attacks`` in the sample are reported in ``skipped`` and excluded
+    from the statistics.
+    """
+    if label_column not in frame.columns:
+        raise ValueError(f"Missing label column: {label_column}")
+    if "dataset" not in frame.columns:
+        raise ValueError("frame must contain a dataset column")
+
+    data = frame.copy()
+    data["attack_type"] = data[label_column].map(canonical_attack_type)
+    dataset = str(data["dataset"].iloc[0])
+    benign = data[data[LABEL_COLUMN] == 0]
+    attacks = data[data[LABEL_COLUMN] == 1]
+    if len(benign) < min_benign:
+        raise ValueError(
+            f"{dataset}: only {len(benign)} benign rows, need {min_benign}"
+        )
+
+    benign_sample = benign.sample(
+        n=min(len(benign), max_benign), random_state=seed
+    )
+    counts = (
+        attacks.groupby("attack_type", dropna=False)
+        .size()
+        .reset_index(name="n")
+        .sort_values("n", ascending=False)
+        .reset_index(drop=True)
+    )
+    counts.insert(0, "dataset", dataset)
+    counts["n_benign"] = len(benign_sample)
+    counts["included"] = counts["n"] >= min_attacks
+    skipped = counts.loc[~counts["included"], ["dataset", "attack_type", "n"]].copy()
+
+    rows: list[pd.DataFrame] = []
+    for attack_type, group in attacks.groupby("attack_type", dropna=False):
+        if len(group) < min_attacks:
+            continue
+        sampled = group.sample(
+            n=min(len(group), max_attacks_per_type), random_state=seed
+        )
+        subset = pd.concat([benign_sample, sampled], ignore_index=True)
+        stats = feature_label_stats(
+            subset,
+            features=features,
+            sentinel=sentinel,
+            label_column=LABEL_COLUMN,
+        )
+        stats = stats.rename(
+            columns={
+                "n_malicious": "n_attack_in_sample",
+                "missing_malicious": "missing_attack",
+                "mean_malicious": "mean_attack",
+                "median_malicious": "median_attack",
+            }
+        )
+        stats.insert(0, "dataset", dataset)
+        stats.insert(1, "attack_type", str(attack_type))
+        stats["n_attack"] = len(sampled)
+        stats["n_benign"] = len(benign_sample)
+        stats["attack_share"] = len(sampled) / (len(sampled) + len(benign_sample))
+        rows.append(stats)
+
+    stats_frame = (
+        pd.concat(rows, ignore_index=True)
+        if rows
+        else pd.DataFrame(columns=["dataset", "attack_type", "feature"])
+    )
+    return AttackTypeResult(stats=stats_frame, counts=counts, skipped=skipped)
+
 
 
 def write_csv(frame: pd.DataFrame, path: str | Path) -> None:

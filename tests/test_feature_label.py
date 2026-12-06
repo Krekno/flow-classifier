@@ -9,6 +9,8 @@ import pytest
 
 from src.flowclassifier.feature_label import (
     DatasetInfo,
+    attack_type_stats,
+    canonical_attack_type,
     compare_feature_label_stats,
     dataset_info,
     feature_label_stats,
@@ -157,3 +159,56 @@ def test_dataset_info() -> None:
     assert info.rows == 5
     assert info.attacks == 3
     assert info.prevalence == pytest.approx(0.6)
+
+
+def test_canonical_attack_type() -> None:
+    cases = {
+        "BENIGN": "Benign",
+        "DoS Hulk": "DoS",
+        "DoS Slowloris - Attempted": "DoS",
+        "DDoS-HOIC": "DDoS",
+        "FTP-Patator": "Brute Force",
+        "SSH-BruteForce": "Brute Force",
+        "Web Attack - Brute Force - Attempted": "Web Attack",
+        "Infiltration - NMAP Portscan": "Portscan",
+        "Infiltration - Dropbox Download": "Infiltration",
+        "Botnet Ares": "Botnet",
+        "Exploits": "Exploits",
+        "Reconnaissance": "Reconnaissance",
+    }
+    for raw, expected in cases.items():
+        assert canonical_attack_type(raw) == expected
+
+
+def test_attack_type_stats_are_per_family() -> None:
+    n_benign, n_dos, n_fuzz = 200, 60, 60
+    frame = pd.DataFrame(
+        {
+            "dataset": ["test"] * (n_benign + n_dos + n_fuzz),
+            "binary_label": [0] * n_benign + [1] * (n_dos + n_fuzz),
+            "original_label": ["Benign"] * n_benign
+            + ["DoS Hulk"] * n_dos
+            + ["Fuzzers"] * n_fuzz,
+            "high_for_dos": [0.0] * n_benign + [1.0] * n_dos + [0.0] * n_fuzz,
+            "low_for_fuzzers": [1.0] * n_benign + [1.0] * n_dos + [0.0] * n_fuzz,
+        }
+    )
+    result = attack_type_stats(
+        frame,
+        features=["high_for_dos", "low_for_fuzzers"],
+        min_attacks=50,
+        min_benign=50,
+        max_benign=1000,
+        max_attacks_per_type=1000,
+    )
+    stats = result.stats.set_index(["attack_type", "feature"])
+
+    assert set(result.counts.loc[result.counts["included"], "attack_type"]) == {
+        "DoS",
+        "Fuzzers",
+    }
+    assert stats.loc[("DoS", "high_for_dos"), "rank_biserial"] == pytest.approx(1.0)
+    assert stats.loc[("Fuzzers", "low_for_fuzzers"), "rank_biserial"] == pytest.approx(
+        -1.0
+    )
+    assert stats.loc[("DoS", "high_for_dos"), "n_attack"] == n_dos

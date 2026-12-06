@@ -1,0 +1,56 @@
+dataset,original_label,attack_type,n
+CIC-IDS2017,BENIGN,Benign,415391
+CIC-IDS2017,DoS Hulk,DoS,46526
+CIC-IDS2017,DDoS,DDoS,27772
+CIC-IDS2017,DoS GoldenEye,DoS,2129
+CIC-IDS2017,Infiltration - Portscan,Portscan,1366
+CIC-IDS2017,FTP-Patator,Brute Force,1173
+CIC-IDS2017,DoS Slowloris,DoS,1043
+CIC-IDS2017,DoS Slowhttptest - Attempted,DoS,950
+CIC-IDS2017,SSH-Patator,Brute Force,826
+CIC-IDS2017,DoS Slowhttptest,DoS,522
+CIC-IDS2017,DoS Slowloris - Attempted,DoS,489
+CIC-IDS2017,Portscan,Portscan,481
+CIC-IDS2017,Web Attack - Brute Force - Attempted,Web Attack,365
+CIC-IDS2017,Botnet - Attempted,Botnet,337
+CIC-IDS2017,Botnet,Botnet,201
+CIC-IDS2017,Web Attack - XSS - Attempted,Web Attack,193
+CIC-IDS2017,DoS Hulk - Attempted,DoS,162
+CIC-IDS2017,DoS GoldenEye - Attempted,DoS,18
+CIC-IDS2017,Web Attack - Brute Force,Web Attack,16
+CIC-IDS2017,Infiltration - Attempted,Infiltration,13
+CIC-IDS2017,SSH-Patator - Attempted,Brute Force,9
+CIC-IDS2017,Infiltration,Infiltration,8
+CIC-IDS2017,Web Attack - XSS,Web Attack,4
+CIC-IDS2017,Heartbleed,Heartbleed,3
+CIC-IDS2017,FTP-Patator - Attempted,Brute Force,2
+CIC-IDS2017,Web Attack - SQL Injection,Web Attack,1
+CIC-UNSW-NB15,Benign,Benign,479035
+CIC-UNSW-NB15,Exploits,Exploits,8027
+CIC-UNSW-NB15,Fuzzers,Fuzzers,6760
+CIC-UNSW-NB15,Reconnaissance,Reconnaissance,3184
+CIC-UNSW-NB15,Generic,Generic,1153
+CIC-UNSW-NB15,DoS,DoS,1146
+CIC-UNSW-NB15,Shellcode,Shellcode,425
+CIC-UNSW-NB15,Backdoor,Backdoor,115
+CIC-UNSW-NB15,Analysis,Analysis,97
+CIC-UNSW-NB15,Worms,Worms,58
+CSE-CIC-IDS2018,BENIGN,Benign,472211
+CSE-CIC-IDS2018,DoS Hulk,DoS,12386
+CSE-CIC-IDS2018,DDoS-HOIC,DDoS,7738
+CSE-CIC-IDS2018,DDoS-LOIC-HTTP,DDoS,2407
+CSE-CIC-IDS2018,FTP-BruteForce - Attempted,Brute Force,2357
+CSE-CIC-IDS2018,Botnet Ares,Botnet,1120
+CSE-CIC-IDS2018,SSH-BruteForce,Brute Force,777
+CSE-CIC-IDS2018,Infiltration - NMAP Portscan,Portscan,614
+CSE-CIC-IDS2018,DoS GoldenEye,DoS,206
+CSE-CIC-IDS2018,DoS Slowloris,DoS,75
+CSE-CIC-IDS2018,DoS GoldenEye - Attempted,DoS,52
+CSE-CIC-IDS2018,DoS Slowloris - Attempted,DoS,22
+CSE-CIC-IDS2018,DDoS-LOIC-UDP,DDoS,18
+CSE-CIC-IDS2018,DDoS-LOIC-UDP - Attempted,DDoS,5
+CSE-CIC-IDS2018,Infiltration - Communication Victim Attacker,Infiltration,5
+CSE-CIC-IDS2018,Botnet Ares - Attempted,Botnet,3
+CSE-CIC-IDS2018,Web Attack - XSS,Web Attack,2
+CSE-CIC-IDS2018,Infiltration - Dropbox Download,Infiltration,1
+CSE-CIC-IDS2018,Web Attack - Brute Force,Web Attack,1
