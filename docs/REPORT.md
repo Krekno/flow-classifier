@@ -453,6 +453,11 @@ The attack-type breakdown shows the reversal is conditional: DoS has a positive
 packet-length signature in 2017 and 2018 but a negative one in UNSW, while
 Portscan is stable across 2017 and 2018. See
 [`reports/attack-type-correlation.md`](../reports/attack-type-correlation.md).
+A first feature-subset ablation (2017 → UNSW only) found that a source-selected
+5-feature logistic model raises target AUC from 0.400 to 0.711 and F1 from 0.085
+to 0.648, but only at a 3.05% FPR; at a strict 1% target FPR it has no recall.
+Ten to twenty features are worse. See
+[`reports/lodo-feature-ablation-2017-to-unsw.md`](../reports/lodo-feature-ablation-2017-to-unsw.md).
 
 ### 5.3 Calibration and operating point
 

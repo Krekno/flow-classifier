@@ -222,6 +222,13 @@ negative in UNSW, while Portscan is stable across 2017 and 2018. See
 [`reports/attack-type-correlation.md`](reports/attack-type-correlation.md) and
 `reports/figures/attack-type/`.
 
+A first feature-subset ablation (2017 → UNSW only) found that a 5-feature
+source-selected logistic model improves target ROC-AUC from 0.400 to 0.711 and
+F1 from 0.085 to 0.648, but only at a 3.05% FPR operating point; at a strict 1%
+target FPR it has no recall. The 10–20 feature sets are worse than the 5-feature
+set. See
+[`reports/lodo-feature-ablation-2017-to-unsw.md`](reports/lodo-feature-ablation-2017-to-unsw.md).
+
 This is the main scientific finding of the project: a strong in-distribution
 flow classifier is not a safe zero-shot cross-network detector. A standardized
 logistic-regression baseline is also near random (AUC 0.507 ± 0.123 and

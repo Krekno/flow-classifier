@@ -122,6 +122,7 @@ computed through the fitted sub-estimator.
 | RF-7 | External 2018 | all 4 RF artifacts | not refitted | 4M 2018 sample | `reports/external-2018/results.json` |
 | RF-8 | Feature–label correlation | univariate rank-biserial | 300k/dataset | same datasets | `reports/feature-label-correlation.csv` |
 | RF-9 | Attack-type correlation | univariate rank-biserial | 500k/dataset | family vs benign | `reports/attack-type-correlation.csv` |
+| RF-10 | LODO feature ablation | logistic + RF, 5–77 features | 2017 train+test | UNSW 18 Feb | `reports/lodo-feature-ablation-2017-to-unsw.md` |
 | EFC-1 | Chronological | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-181414_efc_time` |
 | EFC-2 | Cross-day | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-182846_efc_day` |
 | EFC-3 | LODO UNSW→2017 | single-class EFC | 100k UNSW benign | 200k 2017 test | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
@@ -492,6 +493,37 @@ is family-specific conditional shift. Portscan and DDoS are portable; UNSW DoS
 is the clearest outlier. Outputs: `reports/attack-type-correlation.md`,
 `reports/attack-type-correlation.csv` and `reports/figures/attack-type/`.
 
+### RF-10 — LODO feature-subset ablation (2017 → UNSW)
+
+The first diagnostic from the feature-selection discussion. Train on 2017
+day-split train+test (1,452,925 rows), calibrate and select the threshold on the
+2017 validation day (259,882 rows), evaluate UNSW 18 Feb (685,395 rows, 48,510
+attacks). Logistic models use a 300,000-row source sample; RF uses 100 trees and
+all source rows. Target labels are never used for fitting or threshold
+selection; `stable5` and `stable9` are oracle feature sets, while
+`source_stable*` uses 2017 labels only.
+
+| Feature set | Model | Features | ROC-AUC | PR-AUC | F1 | Recall | FPR |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `source_stable5` | logistic | 5 | 0.7109 | 0.4460 | 0.648 | 0.672 | 3.05% |
+| `stable5` | logistic | 5 | 0.7084 | 0.1398 | 0.000 | 0.000 | 0.28% |
+| `stable5` | RF | 5 | 0.6871 | 0.1265 | 0.000 | 0.000 | 2.29% |
+| `drop_reversed` | logistic | 53 | 0.6560 | 0.1179 | 0.058 | 0.049 | 5.06% |
+| `full` | logistic | 77 | 0.6054 | 0.0931 | 0.049 | 0.056 | 9.27% |
+| `full` | RF | 77 | 0.3997 | 0.0606 | 0.085 | 0.413 | 63.34% |
+
+The source-only 5-feature set is `syn_flag_count`, `bwd_packet_length_min`,
+`protocol`, `fwd_seg_size_min` and `packet_length_min`. It is stable across
+seeds 42–44 (AUC 0.7107–0.7109, F1 0.639–0.648). The gain is real at a **~3%
+FPR** operating point, but the ROC curve has a cliff between ~0.03% and ~3%
+FPR: recall at a strict 1% target FPR is 0.000. The 10–20 feature sets are worse
+than the 5-feature set, so the “shared 10–15 features” hypothesis is not
+supported by this fold.
+
+Outputs: `reports/lodo-feature-ablation-2017-to-unsw.md`,
+`reports/figures/lodo-feature-ablation/auc_by_feature_set.png` and
+`experiments/lodo-feature-ablation/2017_to_unsw.json` (git-ignored).
+
 ## 4. EFC experiments
 
 The EFC is a benign-only single-class detector. Its threshold is always the 1%
@@ -725,6 +757,7 @@ python -m src.flowclassifier.cli adversarial
 python -m src.flowclassifier.cli baseline --split day
 python scripts/plot_feature_label_correlation.py
 python scripts/plot_attack_type_correlation.py
+python scripts/run_lodo_feature_ablation.py
 
 # External 2018
 python -m src.flowclassifier.cli sample-external --per-file 400000
