@@ -11,7 +11,9 @@ This model is designed to be fused with a separate text classifier. It scores
 stable interface (`FlowScorer`).
 
 Every experiment and its saved results are indexed in
-[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md). A short Turkish class summary is
+available as [`docs/SUNUM_TR.pdf`](docs/SUNUM_TR.pdf) (source:
+`docs/SUNUM_TR.md`).
 
 ## Scope
 
@@ -79,6 +81,9 @@ python scripts/plot_feature_label_correlation.py
 
 # 9. Attack-type (family vs benign) correlation figures and report
 python scripts/plot_attack_type_correlation.py
+
+# 10. Turkish class summary PDF
+python scripts/build_turkish_pdf.py
 ```
 
 Useful options:
@@ -376,6 +381,7 @@ model on truncated windows; the public datasets do not provide those windows.
 configs/default.yaml              datasets, splits, RF hyperparameters
 docs/REPORT.md                    narrative report
 docs/EXPERIMENTS.md               full experiment log with all result tables
+docs/SUNUM_TR.pdf                 short Turkish class summary
 src/flowclassifier/schema.py      canonical 77-feature schema, label mapping
 src/flowclassifier/config.py      config loading and path handling
 src/flowclassifier/ingest.py      audit, CSV->parquet, dedup, splits, verification

@@ -13,6 +13,7 @@ Headline references:
 - `reports/external-2018/summary.md` — external 2018 evaluation
 - `reports/efc/summary.md` — consolidated EFC results
 - `docs/REPORT.md` — narrative report
+- `docs/SUNUM_TR.pdf` — short Turkish class summary (source: `docs/SUNUM_TR.md`, built with `scripts/build_turkish_pdf.py`)
 
 ## 1. Common setup
 
