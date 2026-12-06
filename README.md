@@ -10,6 +10,9 @@ This model is designed to be fused with a separate text classifier. It scores
 **completed flows** and returns a calibrated attack probability through a small
 stable interface (`FlowScorer`).
 
+Every experiment and its saved results are indexed in
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+
 ## Scope
 
 | Dataset | Source | Raw rows | Unique rows | Benign | Attack | Dates |
@@ -64,6 +67,15 @@ python -m src.flowclassifier.cli verify --split both
 python -m src.flowclassifier.cli adversarial
 python -m src.flowclassifier.cli baseline --split day
 python -m src.flowclassifier.cli report
+
+# 7. External CSE-CIC-IDS2018 check (4M rows: 400k per file)
+python -m src.flowclassifier.cli sample-external --per-file 400000
+python -m src.flowclassifier.cli eval-external `
+  --data data/processed/cic-ids-2018-4m.parquet `
+  --models runs/<run>/model.joblib
+
+# 8. Feature–malicious label correlation figures and report
+python scripts/plot_feature_label_correlation.py
 ```
 
 Useful options:
@@ -193,11 +205,15 @@ LODO (100 trees per fold, threshold selected on the source validation day):
 | UNSW | CIC-IDS2017 Friday | 0.000 | 0.000 | 0.000 | 2.02% | 0.492 | 0.321 |
 | CIC-IDS2017 | UNSW 18 Feb | 0.047 | 0.413 | 0.085 | 63.34% | 0.400 | 0.061 |
 
-Both ROC-AUCs are below 0.5: the model anti-generalises. `bwd_packet_length_mean`
-has AUC 0.965 on 2017 but 0.235 on UNSW — its discriminative direction reverses.
-Adversarial validation predicts dataset origin from the 77 features with
-ROC-AUC 1.0000 and accuracy 0.9999, confirming that the two environments are
-almost perfectly separable before any label is used.
+Both ROC-AUCs are below 0.5: the model anti-generalises. The feature–label
+correlation analysis shows 24 of 77 features reverse sign between the two
+captures, led by the backward packet-length block (`bwd_packet_length_std`:
+rank-biserial +0.889 on 2017 vs −0.510 on UNSW). See
+[`reports/feature-label-correlation.md`](reports/feature-label-correlation.md)
+and `reports/figures/feature-label/`. Adversarial validation predicts dataset
+origin from the 77 features with ROC-AUC 1.0000 and accuracy 0.9999, confirming
+that the two environments are almost perfectly separable before any label is
+used.
 
 This is the main scientific finding of the project: a strong in-distribution
 flow classifier is not a safe zero-shot cross-network detector. A standardized
@@ -205,6 +221,66 @@ logistic-regression baseline is also near random (AUC 0.507 ± 0.123 and
 0.593 ± 0.028 over five samples), so the failure comes from the data, not just
 from the choice of tree model. Train and calibrate on the deployment
 environment, or use domain adaptation.
+
+## External check: CSE-CIC-IDS2018
+
+A 4,000,000-row sample (400,000 reservoir-sampled rows per file, 5.54% attack)
+gives a third cross-environment point. At each model's own validation
+threshold:
+
+| Model | Threshold | Precision | Recall | F1 | FPR | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Chronological `rf_time` | 0.464 | 0.899 | 0.109 | 0.194 | 0.07% | 0.7467 | 0.2760 |
+| Cross-day `rf_day` | 0.336 | 0.256 | 0.354 | 0.297 | 6.02% | 0.6538 | 0.1401 |
+| LODO UNSW → 2017 | 0.385 | 0.000 | 0.000 | 0.000 | 0.00% | 0.3284 | 0.0431 |
+| LODO 2017 → UNSW | 0.500 | 0.417 | 0.359 | 0.386 | 2.94% | 0.7013 | 0.2678 |
+
+The chronological model still ranks some families well (brute force AUC 0.99,
+infiltration 0.98, portscan 0.98) but misses the 2018 flood families: DoS Hulk
+(97,703 flows) and DDoS-HOIC (62,284) receive mean probabilities 0.003 and
+0.040, i.e. below benign traffic. At a 1% FPR threshold fitted on 2018 itself
+the headline model reaches F1 0.301 (precision 0.618, recall 0.199). This is
+the same domain-shift story as LODO, with a different attack mix.
+
+## Energy-based Flow Classifier (separate experiment)
+
+A benign-only open-set comparison lives entirely in separate directories:
+`src/flowclassifier/efc_experiment.py`, `experiments/efc/` for artifacts
+(git-ignored) and `reports/efc/` for the summary and per-run reports. The Random
+Forest pipeline, artifacts and reports are not touched.
+
+The EFC learns a Potts-model energy over 20 quantile bins of the same 77 features
+and flags flows above a threshold set at 1% FPR on validation benign traffic.
+Fitting uses 100,000 benign flows (balanced across source datasets); attacks are
+never used for fitting or threshold selection.
+
+| Protocol | Test rows | ROC-AUC | PR-AUC | F1 | Recall | FPR |
+|---|---:|---:|---:|---:|---:|---:|
+| Chronological, combined | 400,000 | 0.912 | 0.626 | 0.440 | 0.308 | 0.90% |
+| Cross-day, combined | 400,000 | 0.956 | 0.837 | 0.567 | 0.411 | 0.87% |
+| LODO UNSW→2017 | 200,000 | 0.384 | 0.220 | 0.254 | 0.326 | 49.09% |
+| LODO 2017→UNSW | 200,000 | 0.378 | 0.055 | 0.093 | 0.489 | 68.36% |
+| 2018 external (chronological model) | 400,000 | 0.564 | 0.060 | 0.039 | 0.047 | 7.79% |
+
+The EFC is a useful negative result. It ranks flows worse than the supervised
+forest in-domain (0.912 versus 0.997) and only catches 31% of attacks at 1% FPR.
+Its LODO folds also anti-generalise (AUC below 0.5, 49–68% target FPR) and it is
+near chance on 2018, detecting only DDoS-LOIC-HTTP with meaningful recall (0.51).
+A benign-density model therefore inherits the same environment dependence as the
+forest; the published 0.86 AUROC used a random split, not the
+chronological/cross-dataset protocol used here. Full tables are in
+[`reports/efc/summary.md`](reports/efc/summary.md).
+
+```powershell
+python -m pip install "cython>=3.0" setuptools wheel
+python -m pip install --no-build-isolation "git+https://github.com/EnergyBasedFlowClassifier/EFC-package.git"
+
+python -m src.flowclassifier.cli efc --split time --rf-model runs/20261205-230903_rf_time/model.joblib
+python -m src.flowclassifier.cli efc --split day --rf-model runs/20261205-233503_rf_day/model.joblib
+python -m src.flowclassifier.cli efc --split day --train-datasets cic-unsw-nb15 --eval-datasets cic-ids-2017
+python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 --eval-datasets cic-unsw-nb15
+python scripts/build_efc_summary.py
+```
 
 ## Model
 
@@ -284,6 +360,8 @@ model on truncated windows; the public datasets do not provide those windows.
 
 ```
 configs/default.yaml              datasets, splits, RF hyperparameters
+docs/REPORT.md                    narrative report
+docs/EXPERIMENTS.md               full experiment log with all result tables
 src/flowclassifier/schema.py      canonical 77-feature schema, label mapping
 src/flowclassifier/config.py      config loading and path handling
 src/flowclassifier/ingest.py      audit, CSV->parquet, dedup, splits, verification
@@ -291,8 +369,13 @@ src/flowclassifier/train.py       RF training, calibration, metrics, curves
 src/flowclassifier/predict.py     FlowScorer and chunked CSV scoring
 src/flowclassifier/adversarial.py dataset-origin classifier (domain shift)
 src/flowclassifier/baselines.py   logistic-regression LODO baseline
+src/flowclassifier/efc_experiment.py  isolated benign-only EFC experiment
+src/flowclassifier/feature_label.py   feature-to-label correlation diagnostics
 src/flowclassifier/report.py      run summary generation
 src/flowclassifier/cli.py         command line entry point
+scripts/build_efc_summary.py      aggregate EFC runs into reports/efc/summary.md
+scripts/plot_feature_label_correlation.py  per-dataset correlation figures
+requirements-efc.txt              optional EFC dependency (needs C++ build tools)
 tests/                            schema, pipeline, split-leakage, scorer tests
 ```
 

@@ -19,6 +19,15 @@ fall below 0.5, while adversarial validation separates the two datasets with
 AUC 1.0000. The final artifact is 11 MB and is exposed through a small
 `FlowScorer` interface for near-real-time scoring of completed flows.
 
+A separate benign-only Energy-based Flow Classifier (EFC) experiment provides an
+open-set comparison. It reaches ROC-AUC 0.912 on the chronological test but only
+0.47–0.63 on CSE-CIC-IDS2018, and both LODO folds fall below 0.5, so its energy
+ranking does not survive a change of network environment either.
+
+The complete experiment log, including every protocol, threshold sensitivity
+table, per-family breakdown and external run, is in
+[`EXPERIMENTS.md`](EXPERIMENTS.md).
+
 ## 1. Introduction
 
 Network intrusion detection systems often operate on flow records rather than
@@ -379,6 +388,40 @@ features in the headline model are initial forward window size, backward
 packet-length statistics, packet-length variance and backward segment size —
 flow-shape signals rather than raw byte counts.
 
+### 4.6 Energy-based Flow Classifier (separate experiment)
+
+The EFC is a single-class, benign-only model: it learns an energy over
+discretised flow features and flags flows whose energy is above a threshold set
+at 1% FPR on validation benign traffic. It is implemented as an isolated
+experiment in `src/flowclassifier/efc_experiment.py` and writes to
+`experiments/efc/` and `reports/efc/`; the Random Forest artifacts are untouched.
+The model uses 100,000 benign training flows (balanced across source datasets),
+20 quantile bins and the protocol column as categorical.
+
+| Protocol | Test rows | ROC-AUC | PR-AUC | F1 | Recall | FPR |
+|---|---:|---:|---:|---:|---:|---:|
+| Chronological, combined | 400,000 | 0.912 | 0.626 | 0.440 | 0.308 | 0.90% |
+| Cross-day, combined | 400,000 | 0.956 | 0.837 | 0.567 | 0.411 | 0.87% |
+| LODO UNSW→2017 | 200,000 | 0.384 | 0.220 | 0.254 | 0.326 | 49.09% |
+| LODO 2017→UNSW | 200,000 | 0.378 | 0.055 | 0.093 | 0.489 | 68.36% |
+| 2018 external (chronological model) | 400,000 | 0.564 | 0.060 | 0.039 | 0.047 | 7.79% |
+
+Three conclusions follow. First, the EFC is clearly worse than the supervised
+forest in-domain (0.912 versus 0.997 ROC-AUC), and at a 1% FPR operating point it
+misses most attacks because their energies overlap the benign density. Second,
+its LODO AUCs are also below 0.5 and it alarms on half to two-thirds of target
+benign flows at the source threshold, so a benign-density model inherits the same
+environment dependence as the forest. Third, on 2018 it is near chance and only
+DDoS-LOIC-HTTP reaches useful recall (0.51); DoS Hulk, DDoS-HOIC, brute force and
+infiltration are not.
+
+Per-family recall on the validation set reproduces the known EFC weakness on
+reconnaissance-style traffic: DDoS 0.43, SSH-Patator 0.47, Exploits 0.18,
+Fuzzers 0.02, Reconnaissance 0.00 and Infiltration-Portscan 0.005. The published
+0.86 open-set AUROC was obtained with a random split; the temporal, cross-day and
+cross-dataset protocols used here are substantially harder. Full tables and the
+per-file 2018 breakdown are in `reports/efc/summary.md`.
+
 ## 5. Discussion
 
 ### 5.1 Deduplication changes the story
@@ -396,10 +439,16 @@ consistent with the adversarial-validation result: dataset origin is predicted
 with AUC 1.0000 from the flow features alone. Under LODO the effect is extreme —
 ROC-AUC 0.492 for UNSW→2017 and 0.400 for 2017→UNSW. The model is worse than
 random because several discriminative features reverse direction between
-environments. A logistic baseline is also near random (0.507 and 0.593), so this
-is not only a tree-model failure. In an IDS deployment the model must be trained
-or recalibrated on a sample of local traffic before use; a model trained in a
-different network is not safe even as a zero-shot detector.
+environments: 24 of 77 features flip sign between the two captures. The largest
+reversal is the backward packet-length block (`bwd_packet_length_std`
+rank-biserial +0.889 on 2017 versus −0.510 on UNSW), while initial-window
+features stay stable (`fwd_init_win_bytes` +0.631/+0.800/+0.891 across 2017,
+UNSW and 2018). A logistic baseline is also near random (0.507 and 0.593), so
+this is not only a tree-model failure. In an IDS deployment the model must be
+trained or recalibrated on a sample of local traffic before use; a model trained
+in a different network is not safe even as a zero-shot detector. The full
+correlation tables and figures are in
+[`reports/feature-label-correlation.md`](../reports/feature-label-correlation.md).
 
 ### 5.3 Calibration and operating point
 
@@ -446,7 +495,15 @@ python -m src.flowclassifier.cli adversarial
 python -m src.flowclassifier.cli baseline --split day
 python -m src.flowclassifier.cli report
 python -m pytest -q
+
+# Separate EFC experiment (needs requirements-efc.txt)
+python -m src.flowclassifier.cli efc --split time
+python -m src.flowclassifier.cli efc --split day
+python -m src.flowclassifier.cli efc --split day --train-datasets cic-unsw-nb15 --eval-datasets cic-ids-2017
+python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 --eval-datasets cic-unsw-nb15
+python scripts/build_efc_summary.py
 ```
 
-Outputs land in `data/processed/`, `runs/` and `reports/summary.md`. The
+Outputs land in `data/processed/`, `runs/`, `reports/summary.md`, and for the
+EFC experiment in `experiments/efc/` and `reports/efc/`. The
 `verify` command re-asserts that splits share no feature-identical rows.
