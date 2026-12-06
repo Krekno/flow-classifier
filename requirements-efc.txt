@@ -1,0 +1,15 @@
+# Optional dependency for the Energy-based Flow Classifier experiment.
+#
+# The upstream package has no prebuilt wheel and its setup.py imports Cython
+# before build isolation is active, so Cython must be installed first and the
+# build must run without isolation:
+#
+#   python -m pip install "cython>=3.0" setuptools wheel
+#   python -m pip install --no-build-isolation \
+#       "git+https://github.com/EnergyBasedFlowClassifier/EFC-package.git"
+#
+# On Windows this also needs the Microsoft C++ Build Tools.
+cython>=3.0
+setuptools
+wheel
+git+https://github.com/EnergyBasedFlowClassifier/EFC-package.git

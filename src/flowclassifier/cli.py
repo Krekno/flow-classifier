@@ -18,12 +18,15 @@ from pathlib import Path
 from .config import DEFAULT_CONFIG, load_config
 from .adversarial import adversarial_validation
 from .baselines import logistic_lodo
+from .efc_experiment import run_efc_experiment
+from .external_eval import evaluate_external
 from .ingest import (
     audit,
     build_dataset,
     dedup,
     ingest,
     run_data_pipeline,
+    sample_external,
     verify_splits,
 )
 from .predict import FlowScorer, score_csv
@@ -127,6 +130,56 @@ def cmd_predict(args: argparse.Namespace) -> None:
     score_csv(args.model, args.input, args.output)
 
 
+def cmd_sample_external(args: argparse.Namespace) -> None:
+    print(
+        json.dumps(
+            sample_external(
+                _config(args),
+                name=args.name,
+                pattern=args.glob,
+                per_file_rows=args.per_file,
+                output=args.out,
+                timestamp_format=args.timestamp_format,
+                seed=args.seed,
+                force=args.force,
+            ),
+            indent=2,
+        )
+    )
+
+
+def cmd_eval_external(args: argparse.Namespace) -> None:
+    evaluate_external(
+        _config(args),
+        data_path=args.data,
+        model_paths=args.models,
+        out_dir=args.out,
+        chunk_rows=args.chunk_rows,
+    )
+
+
+def cmd_efc(args: argparse.Namespace) -> None:
+    results = run_efc_experiment(
+        _config(args),
+        split=args.split,
+        max_train_benign=args.max_train_benign,
+        max_eval_rows=args.max_eval_rows,
+        n_bins=args.n_bins,
+        cutoff_quantile=args.cutoff_quantile,
+        target_fpr=args.target_fpr,
+        external=None if args.no_external else args.external,
+        max_external_rows=args.max_external_rows,
+        rf_model=args.rf_model,
+        data_path=args.data,
+        out_dir=args.out,
+        report_dir=args.report_dir,
+        seed=args.seed,
+        train_datasets=args.train_datasets,
+        eval_datasets=args.eval_datasets,
+    )
+    print(json.dumps(results["test"]["at_threshold"], indent=2, default=str))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(DEFAULT_CONFIG), help="YAML config path")
@@ -198,6 +251,52 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None)
     p.add_argument("--json", action="store_true", help="Input is a single JSON record")
     p.set_defaults(func=cmd_predict)
+
+    p = sub.add_parser("sample-external", help="Build a fixed-size sample of an external dataset")
+    p.add_argument("--name", default="cic-ids-2018")
+    p.add_argument("--glob", default="data/raw/cse-cic-ids-2018/*.csv")
+    p.add_argument("--per-file", type=int, default=400_000)
+    p.add_argument("--out", default="cic-ids-2018-4m.parquet")
+    p.add_argument("--timestamp-format", default=None)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_sample_external)
+
+    p = sub.add_parser("eval-external", help="Score saved artifacts on an external sample")
+    p.add_argument("--data", required=True)
+    p.add_argument("--models", nargs="+", required=True)
+    p.add_argument("--out", default="reports/external-2018")
+    p.add_argument("--chunk-rows", type=int, default=400_000)
+    p.set_defaults(func=cmd_eval_external)
+
+    p = sub.add_parser("efc", help="Energy-based Flow Classifier experiment (benign-only)")
+    p.add_argument("--split", choices=["time", "day"], default="time")
+    p.add_argument("--max-train-benign", type=int, default=100_000)
+    p.add_argument("--max-eval-rows", type=int, default=200_000, help="Cap rows per dataset")
+    p.add_argument("--n-bins", type=int, default=20)
+    p.add_argument("--cutoff-quantile", type=float, default=0.99)
+    p.add_argument("--target-fpr", type=float, default=0.01)
+    p.add_argument("--external", default="data/processed/cic-ids-2018-4m.parquet")
+    p.add_argument("--no-external", action="store_true")
+    p.add_argument("--max-external-rows", type=int, default=400_000)
+    p.add_argument("--rf-model", default=None, help="Optional RF artifact for head-to-head")
+    p.add_argument("--data", default=None, help="Override the processed dataset parquet")
+    p.add_argument("--out", default="experiments/efc")
+    p.add_argument("--report-dir", default="reports/efc")
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument(
+        "--train-datasets",
+        nargs="+",
+        default=None,
+        help="Restrict benign fitting to these datasets (LODO source)",
+    )
+    p.add_argument(
+        "--eval-datasets",
+        nargs="+",
+        default=None,
+        help="Restrict test rows to these datasets (LODO target)",
+    )
+    p.set_defaults(func=cmd_efc)
 
     return parser
 

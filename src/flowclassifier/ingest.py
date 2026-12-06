@@ -1,6 +1,7 @@
 """CSV audit, ingestion, deduplication and split construction."""
 from __future__ import annotations
 
+import glob as globlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -388,6 +389,110 @@ def build_dataset(cfg: dict[str, Any]) -> dict[str, Any]:
     )
     print(f"[build] wrote {report['rows']:,} rows -> {out_path}")
     print(summary.to_string(index=False))
+    return report
+
+
+def sample_external(
+    cfg: dict[str, Any],
+    *,
+    name: str,
+    pattern: str,
+    per_file_rows: int = 400_000,
+    output: str | Path = "external-sample.parquet",
+    timestamp_format: str | None = None,
+    seed: int = 42,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Build a fixed-size sample of an external CICFlowMeter dataset.
+
+    Each CSV matched by ``pattern`` contributes at most ``per_file_rows`` rows,
+    drawn with DuckDB's reservoir sampler.  The output uses the canonical
+    feature schema so it can be scored by any saved artifact without touching
+    the training pipeline.
+    """
+    if per_file_rows <= 0:
+        raise ValueError("per_file_rows must be positive")
+    files = sorted(globlib.glob(pattern))
+    if not files:
+        raise FileNotFoundError(f"No CSV files match {pattern}")
+
+    directories = ensure_directories(cfg)
+    out_path = Path(output)
+    if not out_path.is_absolute():
+        out_path = directories["processed"] / out_path
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists() and not force:
+        con = duckdb.connect()
+        _configure(con, cfg)
+        rows = con.execute(f"SELECT COUNT(*) FROM read_parquet({_p(out_path)})").fetchone()[0]
+        print(f"[sample] {out_path} already has {rows:,} rows (use --force)")
+        return {"path": str(out_path), "rows": int(rows), "skipped": True}
+
+    ts_expr = timestamp_expr(timestamp_format)
+    hash_columns = ", ".join(_q(column) for column in FEATURE_COLUMNS)
+    branches = []
+    for file in files:
+        branches.append(
+            f"""
+            SELECT
+                {_s(name)} AS dataset,
+                parse_filename(filename) AS source_file,
+                {ts_expr} AS timestamp,
+                CAST({_q(FLOW_ID_RAW)} AS VARCHAR) AS flow_id,
+                TRIM(CAST({_q(LABEL_RAW)} AS VARCHAR)) AS original_label,
+                CASE
+                    WHEN lower(trim(CAST({_q(LABEL_RAW)} AS VARCHAR))) = 'benign' THEN 0
+                    ELSE 1
+                END::TINYINT AS binary_label,
+                {feature_select_sql()}
+            FROM read_csv({_p(file)}, header=true, union_by_name=true, filename=true)
+            USING SAMPLE reservoir({int(per_file_rows)} ROWS) REPEATABLE ({int(seed)})
+            """
+        )
+
+    sql = f"""
+    COPY (
+        WITH sampled AS (
+            {" UNION ALL ".join(branches)}
+        )
+        SELECT sampled.*,
+               CAST(timestamp AS DATE) AS date,
+               hash({hash_columns}) AS row_hash
+        FROM sampled
+    ) TO {_p(out_path)} (FORMAT PARQUET, COMPRESSION ZSTD)
+    """
+    con = duckdb.connect()
+    _configure(con, cfg)
+    print(f"[sample] {name}: {len(files)} files x {per_file_rows:,} rows -> {out_path}")
+    con.execute(sql)
+    summary = con.execute(
+        f"""
+        SELECT COUNT(*) AS rows,
+               SUM(CASE WHEN binary_label = 1 THEN 1 ELSE 0 END) AS attack,
+               SUM(CASE WHEN binary_label = 0 THEN 1 ELSE 0 END) AS benign,
+               COUNT(DISTINCT source_file) AS files,
+               MIN(date) AS first_date,
+               MAX(date) AS last_date
+        FROM read_parquet({_p(out_path)})
+        """
+    ).fetchdf().iloc[0]
+    report = {
+        "name": name,
+        "path": str(out_path),
+        "rows": int(summary["rows"]),
+        "attack": int(summary["attack"]),
+        "benign": int(summary["benign"]),
+        "files": int(summary["files"]),
+        "first_date": str(summary["first_date"]),
+        "last_date": str(summary["last_date"]),
+        "per_file_rows": int(per_file_rows),
+        "seed": int(seed),
+        "skipped": False,
+    }
+    print(
+        f"[sample] wrote {report['rows']:,} rows "
+        f"({report['attack']:,} attack / {report['benign']:,} benign) -> {out_path}"
+    )
     return report
 
 

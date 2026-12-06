@@ -3,6 +3,7 @@
 !/data/raw/datasets.txt
 /data/processed/
 *.csv
+!/reports/**/*.csv
 *.parquet
 *.pcap
 *.pcapng
@@ -13,6 +14,7 @@
 # Models and run outputs
 /models/
 /runs/
+/experiments/
 *.joblib
 *.pkl
 *.onnx
