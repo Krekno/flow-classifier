@@ -10,9 +10,9 @@ from saved artifacts under `runs/`, `experiments/`, `data/processed/` and
 
 Headline references:
 
-- `reports/summary.md` — generated RF run summary
+- `reports/rf-summary/summary.md` — generated RF run summary
 - `reports/external-2018/summary.md` — external 2018 evaluation
-- `reports/cross-dataset-ablation-2018-to-2017.md` — reverse-direction feature ablation
+- `reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md` — reverse-direction feature ablation
 - `reports/efc/summary.md` — consolidated EFC results
 - `docs/REPORT.md` — narrative report
 - `docs/SUNUM_TR.pdf` — short Turkish class summary (source: `docs/SUNUM_TR.md`, built with `scripts/build_turkish_pdf.py`)
@@ -123,10 +123,10 @@ computed through the fitted sub-estimator.
 | RF-5 | Adversarial validation | RF, 100 trees | 100k per dataset | held-out origin prediction | `data/processed/adversarial.json` |
 | RF-6 | Logistic LODO baseline | Standardized logistic regression | 150k source rows × 5 seeds | target test | `data/processed/baseline_logistic_lodo.json` |
 | RF-7 | External 2018 | all 4 RF artifacts | not refitted | 4M 2018 sample | `reports/external-2018/results.json` |
-| RF-8 | Feature–label correlation | univariate rank-biserial | 300k/dataset | same datasets | `reports/feature-label-correlation.csv` |
-| RF-9 | Attack-type correlation | univariate rank-biserial | 500k/dataset | family vs benign | `reports/attack-type-correlation.csv` |
-| RF-10 | LODO feature ablation | logistic + RF, 5–77 features | 2017 train+test | UNSW 18 Feb | `reports/lodo-feature-ablation-2017-to-unsw.md` |
-| RF-11 | Reverse feature ablation | logistic + RF, 5–20 features | 2018 train split | all 2017 | `reports/cross-dataset-ablation-2018-to-2017.md` |
+| RF-8 | Feature–label correlation | univariate rank-biserial | 300k/dataset | same datasets | `reports/feature-label/feature-label-correlation.csv` |
+| RF-9 | Attack-type correlation | univariate rank-biserial | 500k/dataset | family vs benign | `reports/attack-type/attack-type-correlation.csv` |
+| RF-10 | LODO feature ablation | logistic + RF, 5–77 features | 2017 train+test | UNSW 18 Feb | `reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md` |
+| RF-11 | Reverse feature ablation | logistic + RF, 5–20 features | 2018 train split | all 2017 | `reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md` |
 | EFC-1 | Chronological | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-181414_efc_time` |
 | EFC-2 | Cross-day | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-182846_efc_day` |
 | EFC-3 | LODO UNSW→2017 | single-class EFC | 100k UNSW benign | 200k 2017 test | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
@@ -455,9 +455,9 @@ two captures. This is consistent with the attack-mix difference: 2017 is
 DDoS-dominated with large packets, while UNSW is Exploits/Fuzzers-dominated
 with small packets relative to benign.
 
-Outputs: `reports/feature-label-correlation.md`,
-`reports/feature-label-correlation.csv` and
-`reports/figures/feature-label/`.
+Outputs: `reports/feature-label/feature-label-correlation.md`,
+`reports/feature-label/feature-label-correlation.csv` and
+`reports/feature-label/figures/`.
 
 ### RF-9 — Attack-type correlation
 
@@ -467,7 +467,7 @@ attacks per family. Families with fewer than 50 attacks in the sample are
 reported but excluded from the statistics. Raw labels are collapsed into
 families (e.g. `DoS Hulk`, `DoS GoldenEye` and `DoS Slowloris` → `DoS`;
 `FTP-Patator` and `SSH-BruteForce` → `Brute Force`). The full mapping is in
-`reports/attack-type-label-map.csv`.
+`reports/attack-type/attack-type-label-map.csv`.
 
 | Dataset | Included families | Excluded families |
 |---|---|---|
@@ -494,8 +494,8 @@ The family signatures are not interchangeable:
 
 The binary correlation in RF-8 therefore hides the real structure: the failure
 is family-specific conditional shift. Portscan and DDoS are portable; UNSW DoS
-is the clearest outlier. Outputs: `reports/attack-type-correlation.md`,
-`reports/attack-type-correlation.csv` and `reports/figures/attack-type/`.
+is the clearest outlier. Outputs: `reports/attack-type/attack-type-correlation.md`,
+`reports/attack-type/attack-type-correlation.csv` and `reports/attack-type/figures/`.
 
 ### RF-10 — LODO feature-subset ablation (2017 → UNSW)
 
@@ -524,8 +524,8 @@ FPR: recall at a strict 1% target FPR is 0.000. The 10–20 feature sets are wor
 than the 5-feature set, so the “shared 10–15 features” hypothesis is not
 supported by this fold.
 
-Outputs: `reports/lodo-feature-ablation-2017-to-unsw.md`,
-`reports/figures/lodo-feature-ablation/auc_by_feature_set.png` and
+Outputs: `reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md`,
+`reports/lodo-feature-ablation/figures/auc_by_feature_set.png` and
 `experiments/lodo-feature-ablation/2017_to_unsw.json` (git-ignored).
 
 ### RF-11 — Reverse-direction feature ablation (2018 → 2017)
@@ -570,8 +570,8 @@ ranking can survive a capture change while the calibrated operating point does
 not. A local 1% FPR threshold would have to be estimated from benign traffic,
 since target labels are unavailable.
 
-Outputs: `reports/cross-dataset-ablation-2018-to-2017.md`,
-`reports/figures/cross-dataset-ablation/auc_by_feature_set.png` and
+Outputs: `reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md`,
+`reports/cross-dataset-ablation/figures/auc_by_feature_set.png` and
 `experiments/cross-dataset-ablation/2018_to_2017.json` (git-ignored).
 
 ## 4. EFC experiments
@@ -775,7 +775,8 @@ roc_curve.png, pr_curve.png, calibration.png, confusion_matrix.png
 
 EFC run directories under `experiments/efc/<version>/` contain `model.joblib`,
 `results.json` and `summary.md`. `experiments/` and `*.joblib` are git-ignored;
-the Markdown reports are kept in `reports/efc/`.
+the consolidated report is `reports/efc/summary.md` and the per-run Markdown
+reports are under `reports/efc/runs/`.
 
 ### Data artifacts
 

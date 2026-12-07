@@ -95,9 +95,9 @@ Binary etiketle korelasyon, 77 özelliğin **24'ünün** 2017 ile UNSW arasında
 
 Buna karşılık bazı özellikler kararlıdır: `fwd_init_win_bytes` (2017/UNSW/2018 için +0.63/+0.80/+0.89), `bwd_init_win_bytes` ve `fin_flag_count`. Saldırı ailesi bazında ise Portscan 2017/2018'de tutarlıdır; DoS'ta UNSW açık bir aykırıdır; DDoS 2017/2018'de aynı yöndedir.
 
-![2017 ile UNSW arasında en çok değişen özellikler](../reports/figures/sunum/dumbbell_2017_vs_unsw_top12.png)
+![2017 ile UNSW arasında en çok değişen özellikler](../reports/sunum/figures/dumbbell_2017_vs_unsw_top12.png)
 
-![DoS için özellik-eylem korelasyonu: 2017 ve 2018 aynı yönde, UNSW ters yönde](../reports/figures/attack-type/shared_dos.png)
+![DoS için özellik-eylem korelasyonu: 2017 ve 2018 aynı yönde, UNSW ters yönde](../reports/attack-type/figures/shared_dos.png)
 
 ## 7. Özellik Alt Kümesi Deneyi
 
@@ -115,7 +115,7 @@ Seçilen özellikler: `syn_flag_count`, `bwd_packet_length_min`, `protocol`, `fw
 
 Ancak kritik sınır vardır: kazanç **%3.05 FPR** seviyesindedir. Hedef **%1 FPR** için recall **0.000**'dır; ROC eğrisi ~%0.03 ile ~%3.05 FPR arasında sıçrama yapmaktadır. 10–20 özellikli modeller 5 özellikli modelden daha kötüdür. Bu nedenle "10–15 ortak özellik" hipotezi bu fold'da desteklenmemektedir.
 
-![LODO 2017→UNSW özellik alt kümesi karşılaştırması](../reports/figures/lodo-feature-ablation/auc_by_feature_set.png)
+![LODO 2017→UNSW özellik alt kümesi karşılaştırması](../reports/lodo-feature-ablation/figures/auc_by_feature_set.png)
 
 ## 8. EFC: Negatif Sonuç
 

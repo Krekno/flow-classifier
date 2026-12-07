@@ -352,7 +352,7 @@ def write_markdown_report(
     path: str | Path,
     *,
     top_n: int = 15,
-    figure_dir: str = "reports/figures/feature-label",
+    figure_dir: str = "reports/feature-label/figures",
 ) -> None:
     """Write a compact Markdown report with the main tables."""
     destination = Path(path)

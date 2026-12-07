@@ -6,9 +6,9 @@ Run from the repository root:
 
 Outputs:
 
-    reports/feature-label-correlation.csv
-    reports/feature-label-correlation.md
-    reports/figures/feature-label/*.png
+    reports/feature-label/feature-label-correlation.csv
+    reports/feature-label/feature-label-correlation.md
+    reports/feature-label/figures/*.png
 """
 from __future__ import annotations
 
@@ -291,9 +291,13 @@ def main() -> int:
     )
     parser.add_argument("--max-rows", type=int, default=300_000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output-dir", default="reports/figures/feature-label")
-    parser.add_argument("--report", default="reports/feature-label-correlation.md")
-    parser.add_argument("--csv", default="reports/feature-label-correlation.csv")
+    parser.add_argument("--output-dir", default="reports/feature-label/figures")
+    parser.add_argument(
+        "--report", default="reports/feature-label/feature-label-correlation.md"
+    )
+    parser.add_argument(
+        "--csv", default="reports/feature-label/feature-label-correlation.csv"
+    )
     args = parser.parse_args()
 
     data_path = Path(args.data)

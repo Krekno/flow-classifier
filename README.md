@@ -220,22 +220,22 @@ Both ROC-AUCs are below 0.5: the model anti-generalises. The feature–label
 correlation analysis shows 24 of 77 features reverse sign between the two
 captures, led by the backward packet-length block (`bwd_packet_length_std`:
 rank-biserial +0.889 on 2017 vs −0.510 on UNSW). See
-[`reports/feature-label-correlation.md`](reports/feature-label-correlation.md)
-and `reports/figures/feature-label/`. Adversarial validation predicts dataset
+[`reports/feature-label/feature-label-correlation.md`](reports/feature-label/feature-label-correlation.md)
+and `reports/feature-label/figures/`. Adversarial validation predicts dataset
 origin from the 77 features with ROC-AUC 1.0000 and accuracy 0.9999, confirming
 that the two environments are almost perfectly separable before any label is
 used. The attack-type breakdown shows that the shift is conditional rather than
 uniform: the DoS packet-length signature is positive in 2017 and 2018 but
 negative in UNSW, while Portscan is stable across 2017 and 2018. See
-[`reports/attack-type-correlation.md`](reports/attack-type-correlation.md) and
-`reports/figures/attack-type/`.
+[`reports/attack-type/attack-type-correlation.md`](reports/attack-type/attack-type-correlation.md) and
+`reports/attack-type/figures/`.
 
 A first feature-subset ablation (2017 → UNSW only) found that a 5-feature
 source-selected logistic model improves target ROC-AUC from 0.400 to 0.711 and
 F1 from 0.085 to 0.648, but only at a 3.05% FPR operating point; at a strict 1%
 target FPR it has no recall. The 10–20 feature sets are worse than the 5-feature
 set. See
-[`reports/lodo-feature-ablation-2017-to-unsw.md`](reports/lodo-feature-ablation-2017-to-unsw.md).
+[`reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md`](reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md).
 
 The reverse direction (2018 → 2017) uses only source-selected correlated
 features and shows the same operating-point failure. Training on the 4M
@@ -248,7 +248,7 @@ features) reaches ROC-AUC 0.902 and F1 0.605, but at a 12.5% FPR operating
 point. Adding the next five ranked features collapses logistic AUC to 0.644;
 pruning redundant columns improves the forest (0.946 versus 0.863) but does not
 rescue the linear model (0.627). See
-[`reports/cross-dataset-ablation-2018-to-2017.md`](reports/cross-dataset-ablation-2018-to-2017.md).
+[`reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md`](reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md).
 
 This is the main scientific finding of the project: a strong in-distribution
 flow classifier is not a safe zero-shot cross-network detector. A standardized
@@ -281,7 +281,8 @@ the same domain-shift story as LODO, with a different attack mix.
 
 A benign-only open-set comparison lives entirely in separate directories:
 `src/flowclassifier/efc_experiment.py`, `experiments/efc/` for artifacts
-(git-ignored) and `reports/efc/` for the summary and per-run reports. The Random
+(git-ignored) and `reports/efc/` for the consolidated summary; the per-run
+reports are under `reports/efc/runs/`. The Random
 Forest pipeline, artifacts and reports are not touched.
 
 The EFC learns a Potts-model energy over 20 quantile bins of the same 77 features
@@ -398,6 +399,10 @@ configs/default.yaml              datasets, splits, RF hyperparameters
 docs/REPORT.md                    narrative report
 docs/EXPERIMENTS.md               full experiment log with all result tables
 docs/SUNUM_TR.pdf                 short Turkish class summary
+data/                             raw Kaggle captures and processed parquet (git-ignored)
+runs/                             per-run training artifacts (git-ignored)
+experiments/                      raw JSON/model outputs of EFC and ablations (git-ignored)
+reports/                          one directory per experiment (see reports/README.md)
 src/flowclassifier/schema.py      canonical 77-feature schema, label mapping
 src/flowclassifier/config.py      config loading and path handling
 src/flowclassifier/ingest.py      audit, CSV->parquet, dedup, splits, verification
@@ -411,9 +416,13 @@ src/flowclassifier/cross_dataset.py   cross-dataset dedup, split and feature-sel
 src/flowclassifier/report.py      run summary generation
 src/flowclassifier/cli.py         command line entry point
 scripts/build_efc_summary.py      aggregate EFC runs into reports/efc/summary.md
+scripts/build_report_pdf.py       render docs/REPORT.md to docs/REPORT.pdf
+scripts/build_turkish_pdf.py      render docs/SUNUM_TR.md to docs/SUNUM_TR.pdf
 scripts/plot_feature_label_correlation.py  per-dataset correlation figures
 scripts/plot_attack_type_correlation.py    per-attack-family correlation figures
+scripts/run_lodo_feature_ablation.py       2017 -> UNSW feature-subset ablation
 scripts/run_cross_dataset_ablation.py      2018 -> 2017 feature-subset ablation
+requirements.txt                  pinned runtime and test dependencies
 requirements-efc.txt              optional EFC dependency (needs C++ build tools)
 tests/                            schema, pipeline, split-leakage, scorer tests
 ```

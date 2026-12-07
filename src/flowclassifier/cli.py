@@ -216,7 +216,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-source-rows", type=int, default=150_000)
     p.set_defaults(func=cmd_baseline)
 
-    p = sub.add_parser("report", help="Write reports/summary.md from saved runs")
+    p = sub.add_parser("report", help="Write reports/rf-summary/summary.md from saved runs")
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("train", help="Train the combined Random Forest")

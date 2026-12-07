@@ -429,14 +429,15 @@ def main() -> int:
     parser.add_argument("--logistic-rows", type=int, default=300_000)
     parser.add_argument("--max-train-rows", type=int, default=None)
     parser.add_argument(
-        "--output", default="reports/lodo-feature-ablation-2017-to-unsw.md"
+        "--output",
+        default="reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md",
     )
     parser.add_argument(
         "--json", default="experiments/lodo-feature-ablation/2017_to_unsw.json"
     )
     parser.add_argument(
         "--figure",
-        default="reports/figures/lodo-feature-ablation/auc_by_feature_set.png",
+        default="reports/lodo-feature-ablation/figures/auc_by_feature_set.png",
     )
     args = parser.parse_args()
 

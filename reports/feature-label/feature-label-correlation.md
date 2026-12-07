@@ -257,10 +257,10 @@ exceeds |0.05| in each. These are the candidates for portable signal.
 
 ## Figures
 
-- Per-dataset bars: `reports/figures/feature-label/corr_<dataset>.png`
-- Feature × dataset heatmap: `reports/figures/feature-label/corr_heatmap.png`
-- Dumbbell comparisons: `reports/figures/feature-label/dumbbell_<left>_vs_<right>.png`
-- Scatter comparisons: `reports/figures/feature-label/scatter_<left>_vs_<right>.png`
+- Per-dataset bars: `reports/feature-label/figures/corr_<dataset>.png`
+- Feature × dataset heatmap: `reports/feature-label/figures/corr_heatmap.png`
+- Dumbbell comparisons: `reports/feature-label/figures/dumbbell_<left>_vs_<right>.png`
+- Scatter comparisons: `reports/feature-label/figures/scatter_<left>_vs_<right>.png`
 
 ## Reading notes
 

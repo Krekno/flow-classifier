@@ -96,7 +96,7 @@ def test_run_efc_experiment_end_to_end(tmp_path):
     version = results["version"]
     artifact_path = out_dir / version / "model.joblib"
     assert artifact_path.exists()
-    assert (report_dir / f"{version}.md").exists()
+    assert (report_dir / "runs" / f"{version}.md").exists()
     assert (report_dir / "latest.md").exists()
 
     artifact = joblib.load(artifact_path)

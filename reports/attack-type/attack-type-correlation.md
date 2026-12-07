@@ -347,15 +347,15 @@ Families present in at least two datasets, with the features that change most ac
 
 ## Figures
 
-- Per-dataset family heatmaps: `reports/figures/attack-type/signature_<dataset>.png`
-- Shared-family heatmaps: `reports/figures/attack-type/shared_<family>.png`
+- Per-dataset family heatmaps: `reports/attack-type/figures/signature_<dataset>.png`
+- Shared-family heatmaps: `reports/attack-type/figures/shared_<family>.png`
 
 ## Reading notes
 
 - Family-vs-benign correlation describes the signature of that family; it
   does not measure how well the family is separated from other attacks.
 - Attack families differ in size, capture conditions and sub-variants.
-  The canonical family mapping is in `reports/attack-type-label-map.csv`.
+  The canonical family mapping is in `reports/attack-type/attack-type-label-map.csv`.
 - A feature can correlate strongly with a family in one dataset and with
   the opposite sign in another; that is the signature of conditional
   shift (different attack mix or capture environment), not a bug.

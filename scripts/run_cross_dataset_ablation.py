@@ -763,7 +763,8 @@ def main() -> int:
         help="50 trees / 300k RF rows / 100k logistic and selection rows",
     )
     parser.add_argument(
-        "--output", default="reports/cross-dataset-ablation-2018-to-2017.md"
+        "--output",
+        default="reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md",
     )
     parser.add_argument(
         "--json", default="experiments/cross-dataset-ablation/2018_to_2017.json"
@@ -774,7 +775,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--figure",
-        default="reports/figures/cross-dataset-ablation/auc_by_feature_set.png",
+        default="reports/cross-dataset-ablation/figures/auc_by_feature_set.png",
     )
     args = parser.parse_args()
 

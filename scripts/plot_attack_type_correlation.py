@@ -11,10 +11,10 @@ Run from the repository root:
 
 Outputs:
 
-    reports/attack-type-correlation.csv
-    reports/attack-type-correlation.md
-    reports/attack-type-label-map.csv
-    reports/figures/attack-type/*.png
+    reports/attack-type/attack-type-correlation.csv
+    reports/attack-type/attack-type-correlation.md
+    reports/attack-type/attack-type-label-map.csv
+    reports/attack-type/figures/*.png
 """
 from __future__ import annotations
 
@@ -455,7 +455,7 @@ def write_report(
         "- Family-vs-benign correlation describes the signature of that family; it",
         "  does not measure how well the family is separated from other attacks.",
         "- Attack families differ in size, capture conditions and sub-variants.",
-        "  The canonical family mapping is in `reports/attack-type-label-map.csv`.",
+        "  The canonical family mapping is in `reports/attack-type/attack-type-label-map.csv`.",
         "- A feature can correlate strongly with a family in one dataset and with",
         "  the opposite sign in another; that is the signature of conditional",
         "  shift (different attack mix or capture environment), not a bug.",
@@ -478,10 +478,12 @@ def main() -> int:
     parser.add_argument("--max-attacks-per-type", type=int, default=100_000)
     parser.add_argument("--min-attacks", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output-dir", default="reports/figures/attack-type")
-    parser.add_argument("--report", default="reports/attack-type-correlation.md")
-    parser.add_argument("--csv", default="reports/attack-type-correlation.csv")
-    parser.add_argument("--label-map", default="reports/attack-type-label-map.csv")
+    parser.add_argument("--output-dir", default="reports/attack-type/figures")
+    parser.add_argument("--report", default="reports/attack-type/attack-type-correlation.md")
+    parser.add_argument("--csv", default="reports/attack-type/attack-type-correlation.csv")
+    parser.add_argument(
+        "--label-map", default="reports/attack-type/attack-type-label-map.csv"
+    )
     args = parser.parse_args()
 
     data_path = Path(args.data)

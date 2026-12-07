@@ -5,6 +5,8 @@ Reads every ``experiments/efc/*/results.json`` produced by
 
     reports/efc/summary.md
     reports/efc/summary.json
+    reports/efc/latest.md
+    reports/efc/runs/<version>.md
 
 Run from the repository root:
 
@@ -19,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUNS_GLOB = "experiments/efc/*/results.json"
 REPORT_DIR = ROOT / "reports" / "efc"
+RUN_REPORT_DIR = REPORT_DIR / "runs"
 
 
 def _is_combined(run: dict) -> bool:
@@ -269,6 +272,7 @@ def main() -> None:
     if not runs:
         raise SystemExit("No EFC runs found under experiments/efc/")
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    RUN_REPORT_DIR.mkdir(parents=True, exist_ok=True)
     (REPORT_DIR / "summary.md").write_text(_markdown(runs), encoding="utf-8")
 
     sys.path.insert(0, str(ROOT))
@@ -278,7 +282,7 @@ def main() -> None:
     for path in sorted(ROOT.glob(RUNS_GLOB)):
         data = json.loads(path.read_text(encoding="utf-8"))
         markdown = run_markdown(data)
-        (REPORT_DIR / f"{data['version']}.md").write_text(markdown, encoding="utf-8")
+        (RUN_REPORT_DIR / f"{data['version']}.md").write_text(markdown, encoding="utf-8")
         (path.parent / "summary.md").write_text(markdown, encoding="utf-8")
         if data["version"] > latest[0]:
             latest = (data["version"], markdown)

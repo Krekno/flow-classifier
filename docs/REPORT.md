@@ -448,16 +448,16 @@ this is not only a tree-model failure. In an IDS deployment the model must be
 trained or recalibrated on a sample of local traffic before use; a model trained
 in a different network is not safe even as a zero-shot detector. The full
 correlation tables and figures are in
-[`reports/feature-label-correlation.md`](../reports/feature-label-correlation.md).
+[`reports/feature-label/feature-label-correlation.md`](../reports/feature-label/feature-label-correlation.md).
 The attack-type breakdown shows the reversal is conditional: DoS has a positive
 packet-length signature in 2017 and 2018 but a negative one in UNSW, while
 Portscan is stable across 2017 and 2018. See
-[`reports/attack-type-correlation.md`](../reports/attack-type-correlation.md).
+[`reports/attack-type/attack-type-correlation.md`](../reports/attack-type/attack-type-correlation.md).
 A first feature-subset ablation (2017 → UNSW only) found that a source-selected
 5-feature logistic model raises target AUC from 0.400 to 0.711 and F1 from 0.085
 to 0.648, but only at a 3.05% FPR; at a strict 1% target FPR it has no recall.
 Ten to twenty features are worse. See
-[`reports/lodo-feature-ablation-2017-to-unsw.md`](../reports/lodo-feature-ablation-2017-to-unsw.md).
+[`reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md`](../reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md).
 
 The reverse direction (2018 → 2017) uses only source-selected correlated
 features and gives a more optimistic ranking but the same operating-point
@@ -469,7 +469,7 @@ logistic set (15 features) reaches AUC 0.902 and F1 0.605 at a 12.5% FPR
 operating point; adding five more ranked features collapses it to AUC 0.644,
 while pruning redundant columns improves the forest from 0.863 to 0.946 but not
 the linear model (0.627). See
-[`reports/cross-dataset-ablation-2018-to-2017.md`](../reports/cross-dataset-ablation-2018-to-2017.md).
+[`reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md`](../reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md).
 
 ### 5.3 Calibration and operating point
 
@@ -525,6 +525,6 @@ python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 -
 python scripts/build_efc_summary.py
 ```
 
-Outputs land in `data/processed/`, `runs/`, `reports/summary.md`, and for the
+Outputs land in `data/processed/`, `runs/`, `reports/rf-summary/summary.md`, and for the
 EFC experiment in `experiments/efc/` and `reports/efc/`. The
 `verify` command re-asserts that splits share no feature-identical rows.

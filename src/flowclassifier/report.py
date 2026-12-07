@@ -82,7 +82,7 @@ def summarize_runs(cfg: dict[str, Any]) -> Path:
     if adversarial_path.exists() or baseline_path.exists():
         lines.append("")
 
-    out_dir = Path(cfg["_root"]) / "reports"
+    out_dir = Path(cfg["_root"]) / "reports" / "rf-summary"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "summary.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")

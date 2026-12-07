@@ -360,7 +360,7 @@ def run_efc_experiment(
     version = datetime.now().strftime("%Y%m%d-%H%M%S") + f"_efc_{split}{fold_tag}"
     output_dir = Path(out_dir) / version
     output_dir.mkdir(parents=True, exist_ok=True)
-    report_path = Path(report_dir) / f"{version}.md"
+    report_path = Path(report_dir) / "runs" / f"{version}.md"
     report_path.parent.mkdir(parents=True, exist_ok=True)
 
     artifact = {
