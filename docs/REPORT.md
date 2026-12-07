@@ -459,6 +459,18 @@ to 0.648, but only at a 3.05% FPR; at a strict 1% target FPR it has no recall.
 Ten to twenty features are worse. See
 [`reports/lodo-feature-ablation-2017-to-unsw.md`](../reports/lodo-feature-ablation-2017-to-unsw.md).
 
+The reverse direction (2018 → 2017) uses only source-selected correlated
+features and gives a more optimistic ranking but the same operating-point
+lesson. A 20-feature set selected on 2018 only and pruned to |Spearman| ≤ 0.95
+reaches ROC-AUC 0.946 and PR-AUC 0.684 on the 1.71M deduplicated 2017 target,
+but its source-F1 threshold yields F1 0.030 and 1.5% recall. At a 1% target-FPR
+budget it reaches only 1.6% recall, so AUC hides a low-FPR cliff. The best
+logistic set (15 features) reaches AUC 0.902 and F1 0.605 at a 12.5% FPR
+operating point; adding five more ranked features collapses it to AUC 0.644,
+while pruning redundant columns improves the forest from 0.863 to 0.946 but not
+the linear model (0.627). See
+[`reports/cross-dataset-ablation-2018-to-2017.md`](../reports/cross-dataset-ablation-2018-to-2017.md).
+
 ### 5.3 Calibration and operating point
 
 Isotonic calibration makes probabilities usable for fusion, but it does not fix

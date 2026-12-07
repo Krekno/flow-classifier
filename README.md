@@ -84,6 +84,9 @@ python scripts/plot_attack_type_correlation.py
 
 # 10. Turkish class summary PDF
 python scripts/build_turkish_pdf.py
+
+# 11. Reverse-direction feature ablation (2018 -> 2017)
+python scripts/run_cross_dataset_ablation.py
 ```
 
 Useful options:
@@ -233,6 +236,19 @@ F1 from 0.085 to 0.648, but only at a 3.05% FPR operating point; at a strict 1%
 target FPR it has no recall. The 10–20 feature sets are worse than the 5-feature
 set. See
 [`reports/lodo-feature-ablation-2017-to-unsw.md`](reports/lodo-feature-ablation-2017-to-unsw.md).
+
+The reverse direction (2018 → 2017) uses only source-selected correlated
+features and shows the same operating-point failure. Training on the 4M
+CSE-CIC-IDS2018 sample and scoring the 1.71M CIC-IDS2017 flows after removing
+exact cross-dataset duplicates, a 20-feature collinearity-pruned set selected on
+2018 alone reaches ROC-AUC 0.946 and PR-AUC 0.684, but its source-F1 threshold
+gives F1 0.030 and only 1.5% recall. A 1% target-FPR threshold recovers just
+1.6% recall, so aggregate AUC hides a low-FPR cliff. The best logistic set (15
+features) reaches ROC-AUC 0.902 and F1 0.605, but at a 12.5% FPR operating
+point. Adding the next five ranked features collapses logistic AUC to 0.644;
+pruning redundant columns improves the forest (0.946 versus 0.863) but does not
+rescue the linear model (0.627). See
+[`reports/cross-dataset-ablation-2018-to-2017.md`](reports/cross-dataset-ablation-2018-to-2017.md).
 
 This is the main scientific finding of the project: a strong in-distribution
 flow classifier is not a safe zero-shot cross-network detector. A standardized
@@ -391,11 +407,13 @@ src/flowclassifier/adversarial.py dataset-origin classifier (domain shift)
 src/flowclassifier/baselines.py   logistic-regression LODO baseline
 src/flowclassifier/efc_experiment.py  isolated benign-only EFC experiment
 src/flowclassifier/feature_label.py   feature-to-label correlation diagnostics
+src/flowclassifier/cross_dataset.py   cross-dataset dedup, split and feature-selection helpers
 src/flowclassifier/report.py      run summary generation
 src/flowclassifier/cli.py         command line entry point
 scripts/build_efc_summary.py      aggregate EFC runs into reports/efc/summary.md
 scripts/plot_feature_label_correlation.py  per-dataset correlation figures
 scripts/plot_attack_type_correlation.py    per-attack-family correlation figures
+scripts/run_cross_dataset_ablation.py      2018 -> 2017 feature-subset ablation
 requirements-efc.txt              optional EFC dependency (needs C++ build tools)
 tests/                            schema, pipeline, split-leakage, scorer tests
 ```

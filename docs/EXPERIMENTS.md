@@ -2,8 +2,9 @@
 
 This is the single index of every experiment run for the flow-classifier
 project. It covers the data build, the Random Forest protocols, the
-domain-shift diagnostics, the CSE-CIC-IDS2018 external evaluation and the
-separate Energy-based Flow Classifier (EFC) experiment. All numbers are copied
+domain-shift diagnostics, the CSE-CIC-IDS2018 external evaluation, the
+reverse-direction feature ablation and the separate Energy-based Flow
+Classifier (EFC) experiment. All numbers are copied
 from saved artifacts under `runs/`, `experiments/`, `data/processed/` and
 `reports/`; generated summaries are referenced at the end of each section.
 
@@ -11,6 +12,7 @@ Headline references:
 
 - `reports/summary.md` — generated RF run summary
 - `reports/external-2018/summary.md` — external 2018 evaluation
+- `reports/cross-dataset-ablation-2018-to-2017.md` — reverse-direction feature ablation
 - `reports/efc/summary.md` — consolidated EFC results
 - `docs/REPORT.md` — narrative report
 - `docs/SUNUM_TR.pdf` — short Turkish class summary (source: `docs/SUNUM_TR.md`, built with `scripts/build_turkish_pdf.py`)
@@ -124,6 +126,7 @@ computed through the fitted sub-estimator.
 | RF-8 | Feature–label correlation | univariate rank-biserial | 300k/dataset | same datasets | `reports/feature-label-correlation.csv` |
 | RF-9 | Attack-type correlation | univariate rank-biserial | 500k/dataset | family vs benign | `reports/attack-type-correlation.csv` |
 | RF-10 | LODO feature ablation | logistic + RF, 5–77 features | 2017 train+test | UNSW 18 Feb | `reports/lodo-feature-ablation-2017-to-unsw.md` |
+| RF-11 | Reverse feature ablation | logistic + RF, 5–20 features | 2018 train split | all 2017 | `reports/cross-dataset-ablation-2018-to-2017.md` |
 | EFC-1 | Chronological | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-181414_efc_time` |
 | EFC-2 | Cross-day | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-182846_efc_day` |
 | EFC-3 | LODO UNSW→2017 | single-class EFC | 100k UNSW benign | 200k 2017 test | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
@@ -525,6 +528,52 @@ Outputs: `reports/lodo-feature-ablation-2017-to-unsw.md`,
 `reports/figures/lodo-feature-ablation/auc_by_feature_set.png` and
 `experiments/lodo-feature-ablation/2017_to_unsw.json` (git-ignored).
 
+### RF-11 — Reverse-direction feature ablation (2018 → 2017)
+
+Train on the 4M CSE-CIC-IDS2018 sample, calibrate and select the threshold on a
+stratified 20% 2018 holdout, and evaluate on 1,710,590 CIC-IDS2017 flows
+(289,481 attacks). The target starts at 1,712,807 flows; 2,217 flows (68
+attacks, 2,149 benign) whose canonical flow-feature hash also appears in 2018
+are removed before evaluation. Exact duplicates are removed from 2018 before splitting:
+4,000,000 raw rows collapse to 3,169,331 rows (830,664 duplicate rows and 5
+conflicting duplicate groups). Feature subsets use the top absolute
+rank-biserial correlations computed on a 300,000-row sample of the 2018 train
+split only. Logistic models use 300,000 rows; RF uses 1,000,000 rows and 100
+trees. `top20_pruned` applies the same ranking but skips a feature when its
+absolute Spearman correlation with an already selected feature exceeds 0.95.
+
+| Feature set | Model | Features | ROC-AUC | PR-AUC | F1 | Recall | FPR | Recall @ 1% target FPR |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `top20_pruned` | RF | 20 | 0.9463 | 0.6839 | 0.030 | 0.015 | 0.06% | 0.016 |
+| `top15` | logistic | 15 | 0.9021 | 0.5530 | 0.605 | 0.701 | 12.55% | 0.033 |
+| `top10` | logistic | 10 | 0.8738 | 0.4599 | 0.548 | 0.629 | 13.57% | 0.000 |
+| `top10` | RF | 10 | 0.8659 | 0.5249 | 0.033 | 0.018 | 1.89% | 0.008 |
+| `top15` | RF | 15 | 0.8648 | 0.5439 | 0.021 | 0.011 | 0.89% | 0.012 |
+| `top20` | RF | 20 | 0.8633 | 0.4907 | 0.017 | 0.008 | 0.01% | 0.009 |
+| `top5` | RF | 5 | 0.8062 | 0.3563 | 0.029 | 0.017 | 2.64% | 0.000 |
+| `top5` | logistic | 5 | 0.7726 | 0.3103 | 0.059 | 0.051 | 13.68% | 0.000 |
+| `top20` | logistic | 20 | 0.6442 | 0.3671 | 0.402 | 0.311 | 4.84% | 0.009 |
+| `top20_pruned` | logistic | 20 | 0.6271 | 0.3235 | 0.373 | 0.364 | 11.99% | 0.012 |
+
+The best ranking model is the 20-feature pruned RF (ROC-AUC 0.946, PR-AUC
+0.684), but its source-F1 threshold gives F1 0.030 and 1.5% recall. At a 1%
+target-FPR budget it reaches only 1.6% recall, so aggregate AUC hides a
+low-FPR cliff. The best F1 is the 15-feature logistic set (0.605), but its
+source-F1 operating point is 12.5% FPR. Adding the next five ranked features
+collapses logistic AUC (0.644), and pruning redundant columns does not rescue it
+(0.627); the same pruning improves RF from 0.863 to 0.946, so the tree and
+linear models respond differently to redundant and sign-flipped columns.
+Per-family recall on 2017 is near zero for DoS Hulk, DDoS, GoldenEye and the
+Patator families; the best-ranking model detects 71% of Infiltration-Portscan
+and 29% of DoS Slowloris at its source threshold. The result mirrors RF-10:
+ranking can survive a capture change while the calibrated operating point does
+not. A local 1% FPR threshold would have to be estimated from benign traffic,
+since target labels are unavailable.
+
+Outputs: `reports/cross-dataset-ablation-2018-to-2017.md`,
+`reports/figures/cross-dataset-ablation/auc_by_feature_set.png` and
+`experiments/cross-dataset-ablation/2018_to_2017.json` (git-ignored).
+
 ## 4. EFC experiments
 
 The EFC is a benign-only single-class detector. Its threshold is always the 1%
@@ -759,6 +808,7 @@ python -m src.flowclassifier.cli baseline --split day
 python scripts/plot_feature_label_correlation.py
 python scripts/plot_attack_type_correlation.py
 python scripts/run_lodo_feature_ablation.py
+python scripts/run_cross_dataset_ablation.py
 
 # External 2018
 python -m src.flowclassifier.cli sample-external --per-file 400000
@@ -782,9 +832,10 @@ python -m pytest -q
 
 ### Test status
 
-`python -m pytest -q` passes 28 tests, including schema validation, data
+`python -m pytest -q` passes 37 tests, including schema validation, data
 pipeline, split leakage, scorer behavior, external evaluation, the EFC
-experiment, and the binary and attack-type correlation diagnostics.
+experiment, the binary and attack-type correlation diagnostics, and the
+cross-dataset ablation helpers.
 
 ## 7. Limitations and threats to validity
 
