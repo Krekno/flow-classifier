@@ -1,7 +1,6 @@
 # Ağ Akışı Tabanlı Saldırı Tespiti
-## CIC-IDS2017 ve CIC-UNSW-NB15 Üzerinde Alan Kayması Analizi
 
-> Hazırlayan: [Ad Soyad] · 7 Aralık 2026
+## CIC-IDS2017 ve CIC-UNSW-NB15 Üzerinde Alan Kayması Analizi
 
 <!-- pagebreak -->
 
@@ -27,11 +26,11 @@ Katkılar:
 
 ## 2. Veri Setleri ve Ön İşleme
 
-| Veri seti | Rol | Ham satır | Tekilleştirme sonrası | Saldırı oranı |
-|---|---|---:|---:|---:|
-| CIC-IDS2017 | kaynak | 2.10M | 1.71M | %16.9 |
-| CIC-UNSW-NB15 | kaynak | 3.54M | 1.90M | %4.2 |
-| CSE-CIC-IDS2018 | dış test | 4.00M örnek | 4.00M | %5.5 |
+| Veri seti       | Rol      |   Ham satır | Tekilleştirme sonrası | Saldırı oranı |
+| --------------- | -------- | ----------: | --------------------: | ------------: |
+| CIC-IDS2017     | kaynak   |       2.10M |                 1.71M |         %16.9 |
+| CIC-UNSW-NB15   | kaynak   |       3.54M |                 1.90M |          %4.2 |
+| CSE-CIC-IDS2018 | dış test | 4.00M örnek |                 4.00M |          %5.5 |
 
 CIC-IDS2017 ve CIC-UNSW-NB15 aynı özellik şemasına getirilmiştir: 76 CICFlowMeter istatistiği ve taşıma protokolü olmak üzere **77 özellik**. `BENIGN`/`Benign` etiketleri 0; diğer tüm etiketler, `- Attempted` varyantları dahil, 1 kabul edilmiştir.
 
@@ -54,13 +53,13 @@ LODO'da hedef etiketler hiçbir zaman eğitim, kalibrasyon veya eşik seçimi i�
 
 ## 4. Deneysel Sonuçlar
 
-| Deney | ROC-AUC | PR-AUC | F1 | FPR |
-|---|---:|---:|---:|---:|
-| RF — kronolojik | 0.997 | 0.967 | 0.900 | %1.40 |
-| RF — günler arası | 0.965 | 0.754 | 0.834 | %6.49 |
-| LODO — UNSW→2017 | 0.492 | 0.321 | 0.000 | %2.02 |
-| LODO — 2017→UNSW | 0.400 | 0.061 | 0.085 | %63.34 |
-| 2018 dış test — `rf_time` | 0.747 | 0.276 | 0.194 | %0.07 |
+| Deney                     | ROC-AUC | PR-AUC |    F1 |    FPR |
+| ------------------------- | ------: | -----: | ----: | -----: |
+| RF — kronolojik           |   0.997 |  0.967 | 0.900 |  %1.40 |
+| RF — günler arası         |   0.965 |  0.754 | 0.834 |  %6.49 |
+| LODO — UNSW→2017          |   0.492 |  0.321 | 0.000 |  %2.02 |
+| LODO — 2017→UNSW          |   0.400 |  0.061 | 0.085 | %63.34 |
+| 2018 dış test — `rf_time` |   0.747 |  0.276 | 0.194 |  %0.07 |
 
 Aynı dağılım içinde model güçlüdür. Günler arası testte FPR %6.49'a çıkar; bunun nedeni sıralama kaybından çok eşik/kalibrasyon kaymasıdır. LODO'da ise ROC-AUC 0.5'in altına düşer: model yalnızca zayıflamaz, hedefte **ters yönde** sıralama üretir.
 
@@ -70,12 +69,12 @@ Aynı dağılım içinde model güçlüdür. Günler arası testte FPR %6.49'a �
 
 Alan kayması tek bir nedene indirgenemez. Kanıtlar dört katmanı işaret etmektedir:
 
-| Katman | Kanıt |
-|---|---|
-| Ölçüm / özellik çıkarımı | `bwd_header_length` medyanı 16 vs 640; `subflow_*` alanları %95 vs %5 dolu; init-window sıfır oranı ~%40 vs %86; adversarial AUC 1.000 |
-| Trafik / protokol karışımı | 2017 benign %59 UDP; UNSW benign %86.5 TCP; 2017 saldırıların %99.9'u TCP |
-| Saldırı ailesi | 2017 DDoS/DoS/Portscan; UNSW Exploits/Fuzzers/Reconnaissance; 24/77 özellik işaret değiştiriyor |
-| Zaman / testbed / label | 2015 vs 2017; UNSW "augmented" dosya, %46.2 tekrar; prevalans %16.9 vs %4.2 |
+| Katman                     | Kanıt                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Ölçüm / özellik çıkarımı   | `bwd_header_length` medyanı 16 vs 640; `subflow_*` alanları %95 vs %5 dolu; init-window sıfır oranı ~%40 vs %86; adversarial AUC 1.000 |
+| Trafik / protokol karışımı | 2017 benign %59 UDP; UNSW benign %86.5 TCP; 2017 saldırıların %99.9'u TCP                                                              |
+| Saldırı ailesi             | 2017 DDoS/DoS/Portscan; UNSW Exploits/Fuzzers/Reconnaissance; 24/77 özellik işaret değiştiriyor                                        |
+| Zaman / testbed / label    | 2015 vs 2017; UNSW "augmented" dosya, %46.2 tekrar; prevalans %16.9 vs %4.2                                                            |
 
 **Ölçüm katmanı** yapay ama baskındır. Header uzunluğunun 16 yerine 640 olması, akış toplama/özellik çıkarım versiyonlarının farklı olduğunu düşündürür. Subflow alanlarının UNSW'de neredeyse tamamen sıfır olması, aynı özelliğin farklı bir akış birleştirme mantığıyla üretildiğini gösterir. Adversarial doğrulama, veri seti kaynağını **AUC 1.0000** ile ayırmaktadır; en önemli ayırt ediciler bu ölçüm özellikleridir.
 
@@ -87,10 +86,10 @@ Alan kayması tek bir nedene indirgenemez. Kanıtlar dört katmanı işaret etme
 
 Binary etiketle korelasyon, 77 özelliğin **24'ünün** 2017 ile UNSW arasında işaret değiştirdiğini göstermektedir. En büyük ters dönüş geri yönlü paket boyu bloğundadır:
 
-| Özellik | 2017 | UNSW | 2018 |
-|---|---:|---:|---:|
+| Özellik                 |  2017 |  UNSW |  2018 |
+| ----------------------- | ----: | ----: | ----: |
 | `bwd_packet_length_std` | +0.92 | −0.37 | +0.51 |
-| `fwd_seg_size_min` | +0.63 | −0.69 | +0.98 |
+| `fwd_seg_size_min`      | +0.63 | −0.69 | +0.98 |
 
 2017'de DoS/DDoS saldırıları benign trafikten daha büyük paketler üretirken, UNSW'de Exploits/Fuzzers saldırıları benign trafikten daha küçük paketler üretmektedir. Model 2017'de "büyük paket = saldırı" öğrenir; UNSW'de bu kural ters çalışır.
 
@@ -104,13 +103,13 @@ Buna karşılık bazı özellikler kararlıdır: `fwd_init_win_bytes` (2017/UNSW
 
 Yalnızca 2017 verisiyle seçilen 5 özellikli lojistik model, 2017→UNSW yönünde belirgin bir iyileşme sağlamıştır:
 
-| Özellik seti | Model | ROC-AUC | PR-AUC | F1 | FPR |
-|---|---|---:|---:|---:|---:|
-| `source_stable5` | Lojistik | 0.711 | 0.446 | 0.648 | %3.05 |
-| `stable5` (oracle) | Lojistik | 0.708 | 0.140 | 0.000 | %0.28 |
-| `drop_reversed` | Lojistik | 0.656 | 0.118 | 0.058 | %5.06 |
-| `full` | Lojistik | 0.605 | 0.093 | 0.049 | %9.27 |
-| `full` | RF | 0.400 | 0.061 | 0.085 | %63.34 |
+| Özellik seti       | Model    | ROC-AUC | PR-AUC |    F1 |    FPR |
+| ------------------ | -------- | ------: | -----: | ----: | -----: |
+| `source_stable5`   | Lojistik |   0.711 |  0.446 | 0.648 |  %3.05 |
+| `stable5` (oracle) | Lojistik |   0.708 |  0.140 | 0.000 |  %0.28 |
+| `drop_reversed`    | Lojistik |   0.656 |  0.118 | 0.058 |  %5.06 |
+| `full`             | Lojistik |   0.605 |  0.093 | 0.049 |  %9.27 |
+| `full`             | RF       |   0.400 |  0.061 | 0.085 | %63.34 |
 
 Seçilen özellikler: `syn_flag_count`, `bwd_packet_length_min`, `protocol`, `fwd_seg_size_min`, `packet_length_min`. Model, 42–44 seed'lerinde aynı özellikleri seçmiş; AUC 0.7107–0.7109, F1 0.639–0.648 aralığında kalmıştır.
 
