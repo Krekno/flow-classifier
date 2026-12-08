@@ -23,13 +23,17 @@ under `experiments/efc/` (git-ignored) and a report under `reports/efc/`.
 
 ## Results
 
-Combined runs train on benign flows from both datasets. LODO runs train on
-the source dataset only and apply the source threshold unchanged.
+Combined runs train on benign flows from both datasets. Date-window runs
+fit on benign flows from the listed dates and test on other dates. LODO
+runs train on the source dataset only and apply the source threshold
+unchanged.
 
 | Run | Test rows | Attacks | ROC-AUC | PR-AUC | F1 | Precision | Recall | FPR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | combined time | 400,000 | 36,677 | 0.9125 | 0.6264 | 0.440 | 0.775 | 0.308 | 0.90% |
 | combined day | 400,000 | 70,984 | 0.9561 | 0.8374 | 0.567 | 0.910 | 0.411 | 0.87% |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | 1,072,532 | 289,549 | 0.8976 | 0.7113 | 0.262 | 0.848 | 0.155 | 1.03% |
+| cic-ids-2017 only time | 200,000 | 23,638 | 0.9465 | 0.6253 | 0.253 | 0.685 | 0.155 | 0.95% |
 | LODO cic-ids-2017 -> cic-unsw-nb15 | 200,000 | 14,112 | 0.3777 | 0.0547 | 0.093 | 0.052 | 0.489 | 68.36% |
 | LODO cic-unsw-nb15 -> cic-ids-2017 | 200,000 | 56,872 | 0.3843 | 0.2201 | 0.254 | 0.209 | 0.326 | 49.09% |
 
@@ -51,8 +55,19 @@ threshold. The RF reference is not retuned for this table.
 | combined time | cic-unsw-nb15 | 200,000 | 13,039 | 0.8378 | 0.176 | 0.098 | 0.13% |
 | combined day | cic-ids-2017 | 200,000 | 56,872 | 0.9599 | 0.632 | 0.483 | 1.80% |
 | combined day | cic-unsw-nb15 | 200,000 | 14,112 | 0.9139 | 0.214 | 0.123 | 0.16% |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | cic-ids-2017 | 1,072,532 | 289,549 | 0.8976 | 0.262 | 0.155 | 1.03% |
+| cic-ids-2017 only time | cic-ids-2017 | 200,000 | 23,638 | 0.9465 | 0.253 | 0.155 | 0.95% |
 | LODO cic-ids-2017 -> cic-unsw-nb15 | cic-unsw-nb15 | 200,000 | 14,112 | 0.3777 | 0.093 | 0.489 | 68.36% |
 | LODO cic-unsw-nb15 -> cic-ids-2017 | cic-ids-2017 | 200,000 | 56,872 | 0.3843 | 0.254 | 0.326 | 49.09% |
+
+## Date-window runs: per-day test results
+
+| Run | Date | Rows | Attacks | ROC-AUC | F1 | Recall | FPR |
+|---|---|---:|---:|---:|---:|---:|---:|
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | 2017-07-04 | 6,972 | 6,972 | n/a | 0.773 | 0.630 | 0.00% |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | 2017-07-05 | 459,363 | 177,067 | 0.8702 | 0.072 | 0.038 | 1.02% |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | 2017-07-06 | 259,882 | 6,875 | 0.5655 | 0.098 | 0.071 | 1.01% |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | 2017-07-07 | 346,315 | 98,635 | 0.9634 | 0.495 | 0.337 | 1.07% |
 
 ## External CSE-CIC-IDS2018
 
@@ -64,6 +79,8 @@ upper bound; labels are never used to fit the model.
 |---|---:|---:|---:|---:|---:|---:|
 | combined time | 0.5639 | 0.0598 | 0.039 | 0.047 | 7.79% | 0.007 |
 | combined day | 0.5550 | 0.0587 | 0.048 | 0.059 | 8.15% | 0.010 |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | 0.6133 | 0.1065 | 0.073 | 0.097 | 9.11% | 0.089 |
+| cic-ids-2017 only time | 0.5582 | 0.0821 | 0.090 | 0.091 | 5.53% | 0.082 |
 | LODO cic-ids-2017 -> cic-unsw-nb15 | 0.6307 | 0.0958 | 0.089 | 0.097 | 6.43% | 0.084 |
 | LODO cic-unsw-nb15 -> cic-ids-2017 | 0.4725 | 0.0483 | 0.135 | 0.782 | 57.68% | 0.000 |
 
@@ -107,6 +124,8 @@ upper bound; labels are never used to fit the model.
 |---|---|
 | combined time | `experiments/efc/20261206-181414_efc_time` |
 | combined day | `experiments/efc/20261206-182846_efc_day` |
+| dates 07-03+07-04 -> 07-05+07-06+07-07 + train attacks | `experiments/efc/20261208-193714_efc_time_cic-ids-2017_to_cic-ids-2017_dates_2017-07-03+2017-07-04_to_2017-07-05+2017-07-06+2017-07-07` |
+| cic-ids-2017 only time | `experiments/efc/20261208-182859_efc_time_cic-ids-2017_to_cic-ids-2017` |
 | LODO cic-ids-2017 -> cic-unsw-nb15 | `experiments/efc/20261206-182506_efc_day_cic-ids-2017_to_cic-unsw-nb15` |
 | LODO cic-unsw-nb15 -> cic-ids-2017 | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
 
@@ -127,6 +146,11 @@ upper bound; labels are never used to fit the model.
   only family with meaningful recall (0.51); Hulk, HOIC, brute force and
   infiltration are not. The 2017-only model transfers best (AUC 0.631),
   which suggests that mixing two domains blurs the benign density.
+- Date-window runs fit on the listed benign days and test on later days
+  plus attacks from the fit days. Their per-day table shows that the
+  aggregate is dominated by whichever family is most frequent on the test
+  days (DDoS on Friday, DoS on Wednesday), so read it alongside the
+  per-family breakdown.
 - These results reproduce the published EFC weaknesses on Portscan,
   reconnaissance and web attacks. They do **not** reproduce the published
   0.86 AUROC because that protocol used a random split, while this one is
@@ -142,5 +166,6 @@ python -m src.flowclassifier.cli efc --split time --rf-model runs/20261205-23090
 python -m src.flowclassifier.cli efc --split day --rf-model runs/20261205-233503_rf_day/model.joblib
 python -m src.flowclassifier.cli efc --split day --train-datasets cic-unsw-nb15 --eval-datasets cic-ids-2017
 python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 --eval-datasets cic-unsw-nb15
+python -m src.flowclassifier.cli efc --train-dates 2017-07-03 2017-07-04 --test-dates 2017-07-05 2017-07-06 2017-07-07 --include-train-attacks --val-frac 0.15 --max-eval-rows 0 --train-datasets cic-ids-2017 --eval-datasets cic-ids-2017
 python scripts/build_efc_summary.py
 ```

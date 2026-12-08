@@ -1,53 +1,73 @@
 # Energy-based Flow Classifier (EFC) experiment
 
 - Model: `efc` single-class, trained on benign flows only
-- Split: `split_day`
-- Train datasets: `all`, eval datasets: `all`
+- Fit dates (benign only): `2017-07-03, 2017-07-04`
+- Calibration: `holdout`, 15% benign holdout
+- Test dates: `2017-07-05, 2017-07-06, 2017-07-07`, plus attacks from the fit dates
 - Training benign rows: 100,000
 - Energy bins: 20, pseudocount quantile: 0.99
 - Threshold: 0.9900 (validation benign at 1.00% FPR)
-- EFC internal cutoff: 1593.2265
-- Fit time: 127.3s
+- EFC internal cutoff: 1586.2842
+- Fit time: 290.8s
 
 ## Validation (threshold selection)
 
 | Threshold | Precision | Recall | F1 | FPR | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| 0.9900 | 0.376 | 0.096 | 0.152 | 1.00% | 0.7569 | 0.2166 |
+| 0.9900 | — | — | — | 1.00% | — | — |
+
+_Validation contains benign flows only; precision and recall are undefined, so the row shows the 1% FPR calibration point._
 
 ## Test
 
 | Model | Threshold | Precision | Recall | F1 | FPR | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| EFC | 0.9900 | 0.910 | 0.411 | 0.567 | 0.87% | 0.9561 | 0.8374 |
-| RF (reference) | 0.3356 | 0.802 | 0.993 | 0.888 | 5.27% | 0.9685 | 0.8089 |
+| EFC | 0.9900 | 0.848 | 0.155 | 0.262 | 1.03% | 0.8976 | 0.7113 |
 
 ## Test by dataset
 
 | Dataset | Rows | Recall | F1 | FPR | ROC-AUC |
 |---|---:|---:|---:|---:|---:|
-| cic-ids-2017 | 200,000 | 0.483 | 0.632 | 1.80% | 0.9599 |
-| cic-unsw-nb15 | 200,000 | 0.123 | 0.214 | 0.16% | 0.9139 |
+| cic-ids-2017 | 1,072,532 | 0.155 | 0.262 | 1.03% | 0.8976 |
+
+## Test by date
+
+| Date | Rows | Attacks | Recall | F1 | FPR | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| 2017-07-04 | 6,972 | 6,972 | 0.630 | 0.773 | 0.00% | — |
+| 2017-07-05 | 459,363 | 177,067 | 0.038 | 0.072 | 1.02% | 0.8702 |
+| 2017-07-06 | 259,882 | 6,875 | 0.071 | 0.098 | 1.01% | 0.5655 |
+| 2017-07-07 | 346,315 | 98,635 | 0.337 | 0.495 | 1.07% | 0.9634 |
 
 ## Test by family
 
 | Family | Rows | Attack rows | Recall | FPR | Mean score |
 |---|---:|---:|---:|---:|---:|
-| Benign | 185,888 | 0 | — | 0.16% | — |
-| BENIGN | 143,128 | 0 | — | 1.80% | — |
-| DDoS | 54,909 | 54,909 | 0.499 | — | 0.981 |
-| Exploits | 5,551 | 5,551 | 0.203 | — | 0.905 |
-| Fuzzers | 4,397 | 4,397 | 0.064 | — | 0.819 |
-| Reconnaissance | 2,104 | 2,104 | 0.006 | — | 0.806 |
-| Portscan | 903 | 903 | 0.049 | — | 0.810 |
-| Generic | 787 | 787 | 0.230 | — | 0.918 |
-| DoS | 756 | 756 | 0.149 | — | 0.888 |
-| Botnet - Attempted | 662 | 662 | 0.000 | — | 0.723 |
-| Botnet | 398 | 398 | 0.025 | — | 0.957 |
-| Shellcode | 298 | 298 | 0.007 | — | 0.809 |
-| Analysis | 93 | 93 | 0.011 | — | 0.938 |
-| Backdoor | 83 | 83 | 0.048 | — | 0.830 |
-| Worms | 43 | 43 | 0.163 | — | 0.842 |
+| BENIGN | 782,983 | 0 | — | 1.03% | — |
+| DoS Hulk | 158,449 | 158,449 | 0.004 | — | 0.863 |
+| DDoS | 95,144 | 95,144 | 0.348 | — | 0.971 |
+| DoS GoldenEye | 7,567 | 7,567 | 0.389 | — | 0.969 |
+| Infiltration - Portscan | 4,738 | 4,738 | 0.089 | — | 0.540 |
+| FTP-Patator | 3,972 | 3,972 | 0.994 | — | 0.996 |
+| DoS Slowloris | 3,592 | 3,592 | 0.582 | — | 0.923 |
+| DoS Slowhttptest - Attempted | 3,361 | 3,361 | 0.109 | — | 0.906 |
+| SSH-Patator | 2,961 | 2,961 | 0.149 | — | 0.986 |
+| DoS Slowhttptest | 1,730 | 1,730 | 0.399 | — | 0.954 |
+| DoS Slowloris - Attempted | 1,705 | 1,705 | 0.030 | — | 0.912 |
+| Portscan | 1,572 | 1,572 | 0.004 | — | 0.791 |
+| Web Attack - Brute Force - Attempted | 1,292 | 1,292 | 0.046 | — | 0.679 |
+| Botnet - Attempted | 1,183 | 1,183 | 0.002 | — | 0.677 |
+| Botnet | 736 | 736 | 0.200 | — | 0.945 |
+| Web Attack - XSS - Attempted | 655 | 655 | 0.000 | — | 0.672 |
+| DoS Hulk - Attempted | 575 | 575 | 0.003 | — | 0.846 |
+| DoS GoldenEye - Attempted | 77 | 77 | 0.000 | — | 0.761 |
+| Web Attack - Brute Force | 73 | 73 | 0.000 | — | 0.851 |
+| Infiltration - Attempted | 45 | 45 | 0.089 | — | 0.644 |
+| Infiltration | 36 | 36 | 0.056 | — | 0.893 |
+| SSH-Patator - Attempted | 27 | 27 | 0.000 | — | 0.840 |
+| Web Attack - XSS | 18 | 18 | 0.000 | — | 0.676 |
+| Web Attack - SQL Injection | 13 | 13 | 0.000 | — | 0.840 |
+| FTP-Patator - Attempted | 12 | 12 | 0.000 | — | 0.922 |
 
 ## External: CSE-CIC-IDS2018
 
@@ -55,36 +75,36 @@
 
 | Threshold | Precision | Recall | F1 | FPR | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| source 0.9900 | 0.041 | 0.059 | 0.048 | 8.15% | 0.5550 | 0.0587 |
-| oracle 0.9990 | 0.057 | 0.010 | 0.018 | 1.00% | 0.5550 | 0.0587 |
+| source 0.9900 | 0.059 | 0.097 | 0.073 | 9.11% | 0.6133 | 0.1065 |
+| oracle 0.9981 | 0.342 | 0.089 | 0.141 | 1.00% | 0.6133 | 0.1065 |
 
 ### External by file
 
 | File | Rows | Attacks | Recall | F1 | FPR | ROC-AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| Bruteforce-Wednesday-14-02-2018.csv | 40,217 | 1,902 | 0.000 | 0.000 | 7.64% | 0.2293 |
-| DDoS1-Tuesday-20-02-2018.csv | 40,137 | 1,965 | 0.627 | 0.389 | 8.23% | 0.9273 |
-| Web1-Thursday-22-02-2018.csv | 40,084 | 0 | 0.000 | 0.000 | 8.12% | — |
-| Infil1-Wednesday-28-02-2018.csv | 40,049 | 269 | 0.015 | 0.002 | 8.07% | 0.2669 |
-| DDoS2-Wednesday-21-02-2018.csv | 40,046 | 6,238 | 0.000 | 0.000 | 8.08% | 0.6279 |
-| DoS2-Friday-16-02-2018.csv | 40,011 | 10,344 | 0.001 | 0.002 | 7.44% | 0.5237 |
-| Botnet-Friday-02-03-2018.csv | 39,987 | 891 | 0.003 | 0.001 | 8.53% | 0.6953 |
-| Infil2-Thursday-01-03-2018.csv | 39,881 | 260 | 0.019 | 0.003 | 8.72% | 0.2200 |
-| Web2-Friday-23-02-2018.csv | 39,853 | 2 | 0.500 | 0.001 | 8.55% | 0.7736 |
-| DoS1-Thursday-15-02-2018.csv | 39,735 | 274 | 0.175 | 0.028 | 7.90% | 0.7703 |
+| Bruteforce-Wednesday-14-02-2018.csv | 40,217 | 1,902 | 0.003 | 0.003 | 5.25% | 0.2863 |
+| DDoS1-Tuesday-20-02-2018.csv | 40,137 | 1,965 | 0.988 | 0.633 | 5.85% | 0.9961 |
+| Web1-Thursday-22-02-2018.csv | 40,084 | 0 | 0.000 | 0.000 | 12.37% | — |
+| Infil1-Wednesday-28-02-2018.csv | 40,049 | 269 | 0.097 | 0.010 | 11.88% | 0.3195 |
+| DDoS2-Wednesday-21-02-2018.csv | 40,046 | 6,238 | 0.000 | 0.000 | 6.97% | 0.5934 |
+| DoS2-Friday-16-02-2018.csv | 40,011 | 10,344 | 0.001 | 0.002 | 5.31% | 0.6686 |
+| Botnet-Friday-02-03-2018.csv | 39,987 | 891 | 0.000 | 0.000 | 11.48% | 0.7040 |
+| Infil2-Thursday-01-03-2018.csv | 39,881 | 260 | 0.054 | 0.006 | 11.99% | 0.2606 |
+| Web2-Friday-23-02-2018.csv | 39,853 | 2 | 0.000 | 0.000 | 12.41% | 0.5790 |
+| DoS1-Thursday-15-02-2018.csv | 39,735 | 274 | 0.573 | 0.112 | 6.00% | 0.8924 |
 
 ### External by label
 
 | Label | Rows | Attack share | Recall / alarm rate |
 |---|---:|---:|---:|
-| BENIGN | 377,855 | 0.0% | FPR 8.15% |
+| BENIGN | 377,855 | 0.0% | FPR 9.11% |
 | DoS Hulk | 9,798 | 100.0% | 0.001 |
 | DDoS-HOIC | 6,229 | 100.0% | 0.000 |
-| DDoS-LOIC-HTTP | 1,960 | 100.0% | 0.629 |
+| DDoS-LOIC-HTTP | 1,960 | 100.0% | 0.991 |
 | FTP-BruteForce - Attempted | 1,813 | 100.0% | 0.000 |
-| Botnet Ares | 889 | 100.0% | 0.003 |
-| SSH-BruteForce | 633 | 100.0% | 0.000 |
-| Infiltration - NMAP Portscan | 527 | 100.0% | 0.015 |
+| Botnet Ares | 889 | 100.0% | 0.000 |
+| SSH-BruteForce | 633 | 100.0% | 0.009 |
+| Infiltration - NMAP Portscan | 527 | 100.0% | 0.074 |
 
 ## Notes
 
