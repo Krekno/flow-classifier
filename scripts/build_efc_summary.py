@@ -36,9 +36,24 @@ def _names(value) -> str:
     return str(value)
 
 
+def _is_same_dataset(run: dict) -> bool:
+    return not _is_combined(run) and _names(run["train"]) == _names(run["eval"])
+
+
+def _is_date_window(run: dict) -> bool:
+    return run.get("mode") == "date_window"
+
+
 def _label(run: dict) -> str:
     if _is_combined(run):
         return "combined " + run["split"].replace("split_", "")
+    if _is_date_window(run):
+        train = "+".join(date[5:] for date in (run.get("train_dates") or []))
+        test = "+".join(date[5:] for date in (run.get("test_dates") or [])) or "rest"
+        suffix = " + train attacks" if run.get("include_train_date_attacks") else ""
+        return f"dates {train} -> {test}{suffix}"
+    if _is_same_dataset(run):
+        return f"{_names(run['train'])} only " + run["split"].replace("split_", "")
     return f"LODO {_names(run['train'])} -> {_names(run['eval'])}"
 
 
@@ -53,6 +68,14 @@ def _load_runs() -> list[dict]:
                 "version": data["version"],
                 "path": path.parent.relative_to(ROOT).as_posix(),
                 "split": protocol["split"],
+                "mode": protocol.get("mode", "split"),
+                "calibration": protocol.get("calibration"),
+                "train_dates": protocol.get("train_dates"),
+                "test_dates": protocol.get("test_dates"),
+                "include_train_date_attacks": protocol.get(
+                    "include_train_date_attacks"
+                ),
+                "val_frac": protocol.get("val_frac"),
                 "train": protocol.get("train_datasets"),
                 "eval": protocol.get("eval_datasets"),
                 "train_rows": protocol["train_rows"],
@@ -68,13 +91,16 @@ def _load_runs() -> list[dict]:
                 "external": data.get("external"),
                 "per_dataset": data["test"]["per_group"]["by_dataset"],
                 "per_label": data["test"]["per_group"]["by_original_label"],
+                "by_date": data["test"]["per_group"].get("by_date"),
                 "rf": data.get("rf_baseline"),
             }
         )
     runs.sort(
         key=lambda run: (
             0 if _is_combined(run) and run["split"] == "split_time" else
-            1 if _is_combined(run) else 2,
+            1 if _is_combined(run) else
+            2 if _is_date_window(run) else
+            3 if _is_same_dataset(run) else 4,
             _label(run),
         )
     )
@@ -108,8 +134,10 @@ def _markdown(runs: list[dict]) -> str:
         "",
         "## Results",
         "",
-        "Combined runs train on benign flows from both datasets. LODO runs train on",
-        "the source dataset only and apply the source threshold unchanged.",
+        "Combined runs train on benign flows from both datasets. Date-window runs",
+        "fit on benign flows from the listed dates and test on other dates. LODO",
+        "runs train on the source dataset only and apply the source threshold",
+        "unchanged.",
         "",
         "| Run | Test rows | Attacks | ROC-AUC | PR-AUC | F1 | Precision | Recall | FPR |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -158,6 +186,26 @@ def _markdown(runs: list[dict]) -> str:
                 f"{metrics['f1']:.3f} | {metrics['recall']:.3f} | "
                 f"{metrics['fpr']:.2%} |"
             )
+
+    date_runs = [run for run in runs if _is_date_window(run)]
+    if date_runs:
+        lines += [
+            "",
+            "## Date-window runs: per-day test results",
+            "",
+            "| Run | Date | Rows | Attacks | ROC-AUC | F1 | Recall | FPR |",
+            "|---|---|---:|---:|---:|---:|---:|---:|",
+        ]
+        for run in date_runs:
+            for row in sorted(
+                run.get("by_date") or [], key=lambda item: str(item["name"])
+            ):
+                auc = "n/a" if row.get("roc_auc") is None else f"{row['roc_auc']:.4f}"
+                lines.append(
+                    f"| {_label(run)} | {row['name']} | {row['rows']:,} | "
+                    f"{row['positives']:,} | {auc} | {row['f1']:.3f} | "
+                    f"{row['recall']:.3f} | {row['fpr']:.2%} |"
+                )
 
     lines += [
         "",
@@ -245,6 +293,11 @@ def _markdown(runs: list[dict]) -> str:
         "  only family with meaningful recall (0.51); Hulk, HOIC, brute force and",
         "  infiltration are not. The 2017-only model transfers best (AUC 0.631),",
         "  which suggests that mixing two domains blurs the benign density.",
+        "- Date-window runs fit on the listed benign days and test on later days",
+        "  plus attacks from the fit days. Their per-day table shows that the",
+        "  aggregate is dominated by whichever family is most frequent on the test",
+        "  days (DDoS on Friday, DoS on Wednesday), so read it alongside the",
+        "  per-family breakdown.",
         "- These results reproduce the published EFC weaknesses on Portscan,",
         "  reconnaissance and web attacks. They do **not** reproduce the published",
         "  0.86 AUROC because that protocol used a random split, while this one is",
@@ -260,6 +313,7 @@ def _markdown(runs: list[dict]) -> str:
         "python -m src.flowclassifier.cli efc --split day --rf-model runs/20261205-233503_rf_day/model.joblib",
         "python -m src.flowclassifier.cli efc --split day --train-datasets cic-unsw-nb15 --eval-datasets cic-ids-2017",
         "python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 --eval-datasets cic-unsw-nb15",
+        "python -m src.flowclassifier.cli efc --train-dates 2017-07-03 2017-07-04 --test-dates 2017-07-05 2017-07-06 2017-07-07 --include-train-attacks --val-frac 0.15 --max-eval-rows 0 --train-datasets cic-ids-2017 --eval-datasets cic-ids-2017",
         "python scripts/build_efc_summary.py",
         "```",
         "",
@@ -294,7 +348,13 @@ def main() -> None:
             {
                 key: value
                 for key, value in run.items()
-                if key not in ("per_dataset", "per_label", "external", "rf")
+                if key not in (
+                    "per_dataset",
+                    "per_label",
+                    "by_date",
+                    "external",
+                    "rf",
+                )
             }
             for run in runs
         ],
