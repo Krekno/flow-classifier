@@ -287,8 +287,9 @@ Forest pipeline, artifacts and reports are not touched.
 
 The EFC learns a Potts-model energy over 20 quantile bins of the same 77 features
 and flags flows above a threshold set at 1% FPR on validation benign traffic.
-Fitting uses 100,000 benign flows (balanced across source datasets); attacks are
-never used for fitting or threshold selection.
+Fitting uses 100,000 benign flows (balanced across source datasets; the 2017-only
+and date-window runs use benign flows from the relevant days); attacks are never
+used for fitting or threshold selection.
 
 | Protocol | Test rows | ROC-AUC | PR-AUC | F1 | Recall | FPR |
 |---|---:|---:|---:|---:|---:|---:|
@@ -296,12 +297,18 @@ never used for fitting or threshold selection.
 | Cross-day, combined | 400,000 | 0.956 | 0.837 | 0.567 | 0.411 | 0.87% |
 | LODO UNSW→2017 | 200,000 | 0.384 | 0.220 | 0.254 | 0.326 | 49.09% |
 | LODO 2017→UNSW | 200,000 | 0.378 | 0.055 | 0.093 | 0.489 | 68.36% |
+| Chronological, CIC-IDS2017 only | 200,000 | 0.946 | 0.625 | 0.253 | 0.155 | 0.95% |
+| Mon/Tue benign → Wed–Fri + Tue attacks | 1,072,532 | 0.898 | 0.711 | 0.262 | 0.155 | 1.03% |
 | 2018 external (chronological model) | 400,000 | 0.564 | 0.060 | 0.039 | 0.047 | 7.79% |
 
 The EFC is a useful negative result. It ranks flows worse than the supervised
 forest in-domain (0.912 versus 0.997) and only catches 31% of attacks at 1% FPR.
 Its LODO folds also anti-generalise (AUC below 0.5, 49–68% target FPR) and it is
 near chance on 2018, detecting only DDoS-LOIC-HTTP with meaningful recall (0.51).
+Fitting only on early-week 2017 benign and testing the remaining days gives
+ROC-AUC 0.898 but the same 15.5% recall at 1% FPR: FTP-Patator (0.994), DoS
+Slowloris and DDoS rank well, while the 158k-flow DoS Hulk family (0.004) and
+Portscan (0.004) dominate and are missed, and Thursday is effectively chance.
 A benign-density model therefore inherits the same environment dependence as the
 forest; the published 0.86 AUROC used a random split, not the
 chronological/cross-dataset protocol used here. Full tables are in
@@ -315,6 +322,7 @@ python -m src.flowclassifier.cli efc --split time --rf-model runs/20261205-23090
 python -m src.flowclassifier.cli efc --split day --rf-model runs/20261205-233503_rf_day/model.joblib
 python -m src.flowclassifier.cli efc --split day --train-datasets cic-unsw-nb15 --eval-datasets cic-ids-2017
 python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 --eval-datasets cic-unsw-nb15
+python -m src.flowclassifier.cli efc --train-dates 2017-07-03 2017-07-04 --test-dates 2017-07-05 2017-07-06 2017-07-07 --include-train-attacks --val-frac 0.15 --max-eval-rows 0 --train-datasets cic-ids-2017 --eval-datasets cic-ids-2017
 python scripts/build_efc_summary.py
 ```
 

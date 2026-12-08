@@ -131,6 +131,8 @@ computed through the fitted sub-estimator.
 | EFC-2 | Cross-day | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-182846_efc_day` |
 | EFC-3 | LODO UNSW→2017 | single-class EFC | 100k UNSW benign | 200k 2017 test | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
 | EFC-4 | LODO 2017→UNSW | single-class EFC | 100k 2017 benign | 200k UNSW test | `experiments/efc/20261206-182506_efc_day_cic-ids-2017_to_cic-unsw-nb15` |
+| EFC-5 | 2017-only chronological | single-class EFC | 100k 2017 benign | 200k 2017 test | `experiments/efc/20261208-182859_efc_time_cic-ids-2017_to_cic-ids-2017` |
+| EFC-6 | Mon+Tue → Wed–Fri + Tue attacks | single-class EFC | 100k 2017 benign (15% holdout) | 1.07M flows | `experiments/efc/20261208-193714_efc_time_cic-ids-2017_to_cic-ids-2017_dates_2017-07-03+2017-07-04_to_2017-07-05+2017-07-06+2017-07-07` |
 
 ## 3. Random Forest experiments
 
@@ -682,6 +684,86 @@ domain-shift problem; it inherits it. Sources:
 `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017`,
 `experiments/efc/20261206-182506_efc_day_cic-ids-2017_to_cic-unsw-nb15`.
 
+### EFC-5 — CIC-IDS2017 only (chronological)
+
+Same chronological protocol as EFC-1, but restricted to CIC-IDS2017: the fit and
+the validation set are drawn only from 2017 flows, and the test is the 2017 test
+slice. Fit: 100,000 benign. Test: 200,000 flows, 23,638 attacks. Threshold:
+0.9900 at 1% validation-benign FPR.
+
+| Metric | Value |
+|---|---:|
+| Precision | 0.685 |
+| Recall | 0.155 |
+| F1 | 0.253 |
+| False-positive rate | 0.95% |
+| ROC-AUC | 0.9465 |
+| PR-AUC | 0.6253 |
+
+The 2017 test slice is almost entirely DDoS (23,495 of 23,638 attacks), and the
+2017-only model catches 15.6% of it. Botnet-Attempted, Heartbleed and the
+single-row Infiltration-Attempted case are missed, while the single SSH-Patator
+flow is caught. This is slightly worse
+than the combined EFC-1 model on the same 2017 rows (ROC-AUC 0.9615, F1 0.545),
+although EFC-1 also ran at a higher 1.73% test FPR because its threshold was
+calibrated on a mixed benign reference. Source:
+`experiments/efc/20261208-182859_efc_time_cic-ids-2017_to_cic-ids-2017`.
+
+### EFC-6 — Mon/Tue benign → Wed–Fri + Mon/Tue attacks
+
+A date-window protocol with no calendar overlap between fit and test days:
+
+- Fit: 100,000 benign flows sampled from Monday 3 Jul + Tuesday 4 Jul
+  (640,275 benign available).
+- Calibration: 15% benign holdout of those two days (95,958 flows); 1% FPR
+  threshold. The holdout is not in the test set.
+- Test: all Wednesday, Thursday and Friday flows plus the attacks from the fit
+  days (Tuesday brute force; Monday has none) — 1,072,532 flows, 289,549
+  attacks.
+
+| Metric | Value |
+|---|---:|
+| Precision | 0.848 |
+| Recall | 0.155 |
+| F1 | 0.262 |
+| False-positive rate | 1.03% |
+| ROC-AUC | 0.8976 |
+| PR-AUC | 0.7113 |
+
+Per test day:
+
+| Date | Day | Rows | Attacks | ROC-AUC | F1 | Recall | FPR |
+|---|---|---|---:|---:|---:|---:|---:|
+| 2017-07-04 | Tue attacks | 6,972 | 6,972 | n/a | 0.773 | 0.630 | 0.00% |
+| 2017-07-05 | Wed (DoS) | 459,363 | 177,067 | 0.8702 | 0.072 | 0.038 | 1.02% |
+| 2017-07-06 | Thu (web/infiltration) | 259,882 | 6,875 | 0.5655 | 0.098 | 0.071 | 1.01% |
+| 2017-07-07 | Fri (DDoS/Portscan/Botnet) | 346,315 | 98,635 | 0.9634 | 0.495 | 0.337 | 1.07% |
+
+Attack-family recall makes the aggregate failure explicit:
+
+| Family | Flows | Recall |
+|---|---:|---:|
+| FTP-Patator | 3,972 | 0.994 |
+| DoS Slowloris | 3,592 | 0.582 |
+| DoS Slowhttptest | 1,730 | 0.399 |
+| DoS GoldenEye | 7,567 | 0.389 |
+| DDoS | 95,144 | 0.348 |
+| Botnet | 736 | 0.200 |
+| SSH-Patator | 2,961 | 0.149 |
+| Infiltration - Portscan | 4,738 | 0.089 |
+| Infiltration | 36 | 0.056 |
+| Web Attack - Brute Force - Attempted | 1,292 | 0.046 |
+| DoS Hulk | 158,449 | 0.004 |
+| Portscan | 1,572 | 0.004 |
+| Botnet - Attempted | 1,183 | 0.002 |
+
+The headline AUC/PR-AUC are carried by FTP-Patator and DDoS/Friday, while the
+overall recall is dragged down by DoS Hulk (158k flows, 0.4% recall) and
+Portscan. Thursday is effectively chance (ROC-AUC 0.565). The date-window EFC
+therefore reproduces the same family-dependent weakness as the other EFC
+protocols, not a broadly better detector. Source:
+`experiments/efc/20261208-193714_efc_time_cic-ids-2017_to_cic-ids-2017_dates_2017-07-03+2017-07-04_to_2017-07-05+2017-07-06+2017-07-07`.
+
 ### EFC external CSE-CIC-IDS2018
 
 Each EFC run also scores the 400,000-row 2018 sample.
@@ -692,6 +774,8 @@ Each EFC run also scores the 400,000-row 2018 sample.
 | EFC cross-day | 0.5550 | 0.0587 | 0.048 | 0.059 | 8.15% | 0.010 |
 | EFC LODO 2017→UNSW | 0.6307 | 0.0958 | 0.089 | 0.097 | 6.43% | 0.084 |
 | EFC LODO UNSW→2017 | 0.4725 | 0.0483 | 0.135 | 0.782 | 57.68% | 0.000 |
+| EFC 2017-only chronological | 0.5582 | 0.0821 | 0.090 | 0.091 | 5.53% | 0.082 |
+| EFC Mon/Tue → Wed–Fri | 0.6133 | 0.1065 | 0.073 | 0.097 | 9.11% | 0.089 |
 
 Per-file results for the chronological EFC:
 
@@ -710,9 +794,9 @@ Per-file results for the chronological EFC:
 
 The EFC is near chance on 2018. Only DDoS-LOIC-HTTP has meaningful recall
 (0.509); Hulk, HOIC, brute force and infiltration are not detected. The 2017-only
-model transfers best to 2018 (AUC 0.631 vs 0.564 for the combined model), which
-suggests mixing domains blurs the benign density. Source:
-`reports/efc/summary.md`.
+LODO model transfers best to 2018 (AUC 0.631 vs 0.564 for the combined model),
+and the date-window model reaches 0.613, which suggests mixing domains blurs the
+benign density. Source: `reports/efc/summary.md`.
 
 ## 5. Cross-experiment comparison
 
@@ -722,6 +806,8 @@ suggests mixing domains blurs the benign density. Source:
 | Cross-day, combined | 0.9654 | 0.834 | 0.9561 | 0.567 |
 | LODO UNSW→2017 | 0.4920 | 0.000 | 0.3843 | 0.254 |
 | LODO 2017→UNSW | 0.3997 | 0.085 | 0.3777 | 0.093 |
+| Chronological, CIC-IDS2017 only | — | — | 0.9465 | 0.253 |
+| Mon/Tue benign → Wed–Fri + Tue attacks | — | — | 0.8976 | 0.262 |
 | 2018 external, chronological model | 0.7467 | 0.194 | 0.5639 | 0.039 |
 | 2018 external, cross-day model | 0.6538 | 0.297 | 0.5550 | 0.048 |
 
@@ -745,6 +831,12 @@ suggests mixing domains blurs the benign density. Source:
    rejected as the primary detector; the RF remains the production path.
 6. **A linear model does not rescue LODO either.** The logistic baseline is
    near random and unstable, so the problem is not specific to tree ensembles.
+7. **The date-window EFC is family-dependent, not uniformly weak.** Fitting only
+   on early-week benign and testing the remaining days gives ROC-AUC 0.898 and
+   PR-AUC 0.711, but recall at 1% FPR is only 0.155. FTP-Patator (0.994),
+   DoS Slowloris (0.582) and DDoS (0.348) rank well, while DoS Hulk (158k flows,
+   0.004) and Portscan (0.004) dominate the test set and are missed. Thursday's
+   web/infiltration traffic is effectively chance (ROC-AUC 0.565).
 
 ### Promising directions not yet implemented
 
@@ -825,6 +917,7 @@ python -m src.flowclassifier.cli efc --split time
 python -m src.flowclassifier.cli efc --split day
 python -m src.flowclassifier.cli efc --split day --train-datasets cic-unsw-nb15 --eval-datasets cic-ids-2017
 python -m src.flowclassifier.cli efc --split day --train-datasets cic-ids-2017 --eval-datasets cic-unsw-nb15
+python -m src.flowclassifier.cli efc --train-dates 2017-07-03 2017-07-04 --test-dates 2017-07-05 2017-07-06 2017-07-07 --include-train-attacks --val-frac 0.15 --max-eval-rows 0 --train-datasets cic-ids-2017 --eval-datasets cic-ids-2017
 python scripts/build_efc_summary.py
 
 # Tests
@@ -833,7 +926,7 @@ python -m pytest -q
 
 ### Test status
 
-`python -m pytest -q` passes 37 tests, including schema validation, data
+`python -m pytest -q` passes 38 tests, including schema validation, data
 pipeline, split leakage, scorer behavior, external evaluation, the EFC
 experiment, the binary and attack-type correlation diagnostics, and the
 cross-dataset ablation helpers.
