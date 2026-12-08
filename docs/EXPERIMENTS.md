@@ -127,6 +127,7 @@ computed through the fitted sub-estimator.
 | RF-9 | Attack-type correlation | univariate rank-biserial | 500k/dataset | family vs benign | `reports/attack-type/attack-type-correlation.csv` |
 | RF-10 | LODO feature ablation | logistic + RF, 5–77 features | 2017 train+test | UNSW 18 Feb | `reports/lodo-feature-ablation/lodo-feature-ablation-2017-to-unsw.md` |
 | RF-11 | Reverse feature ablation | logistic + RF, 5–20 features | 2018 train split | all 2017 | `reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md` |
+| RF-12 | Decision-policy benchmark | RF, 100 trees per fold | one capture per fold | the other capture (4 folds) | `reports/decision-policy/summary.md` |
 | EFC-1 | Chronological | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-181414_efc_time` |
 | EFC-2 | Cross-day | single-class EFC | 100k benign | 200k/dataset test | `experiments/efc/20261206-182846_efc_day` |
 | EFC-3 | LODO UNSW→2017 | single-class EFC | 100k UNSW benign | 200k 2017 test | `experiments/efc/20261206-182020_efc_day_cic-unsw-nb15_to_cic-ids-2017` |
@@ -576,6 +577,72 @@ Outputs: `reports/cross-dataset-ablation/cross-dataset-ablation-2018-to-2017.md`
 `reports/cross-dataset-ablation/figures/auc_by_feature_set.png` and
 `experiments/cross-dataset-ablation/2018_to_2017.json` (git-ignored).
 
+### RF-12 — Decision-policy benchmark across transfer folds
+
+RF-10 and RF-11 show that ranking can survive a capture change while the
+operating point does not, but they measure that operating point with a single
+global threshold. This experiment holds the scores fixed and varies only the
+rule that turns a score into an alarm, on all four capture pairings, to separate
+a ranking failure from a decision-policy failure.
+
+Each fold trains one forest on the source (2,535,464 or 1,370,245 or 1,522,632
+rows depending on the fold, 300,000-row cap, 100 trees, `top20_pruned` features
+from RF-11), fits thresholds on a stratified 20% source validation split, and
+scores every target row after deduplicating the target and removing exact
+cross-dataset duplicates by hash (2,215 rows for the 2017↔2018 pair). Four rules
+are compared at matched false-positive budgets:
+
+| Rule | Threshold source | Uses target labels |
+|---|---|---|
+| `transported` | source validation benign, applied unchanged | no |
+| `transported+isotonic` | same, after source-fitted isotonic calibration | no |
+| `global` | target benign, one threshold for all flows | no |
+| `per-segment` | target benign, one threshold per destination-port segment | no |
+| `oracle` | target attack mass allocates the global budget across segments | yes (upper bound) |
+
+Recall at a 1% target benign budget, with the achieved FPR in brackets:
+
+| Fold | ROC-AUC | PR-AUC | transported | global | per-segment | oracle |
+|---|---:|---:|---:|---:|---:|---:|
+| 2018→2017 | 0.9287 | 0.5751 | 99.64% (36.07%) | 1.15% (1.00%) | 0.98% (0.97%) | 25.01% (0.99%) |
+| 2017→2018 | 0.5624 | 0.0755 | 13.76% (6.06%) | 0.98% (1.00%) | 10.39% (0.97%) | 15.30% (0.75%) |
+| 2017→UNSW | 0.5629 | 0.0479 | 73.62% (63.71%) | 0.25% (0.92%) | 10.90% (0.91%) | 10.75% (0.79%) |
+| UNSW→2017 | 0.3778 | 0.1269 | 0.00% (0.00%) | 0.00% (1.00%) | 0.18% (0.99%) | 3.62% (1.00%) |
+
+At a 5% budget the picture changes sharply: 2018→2017 reaches 42.64% (global)
+and 95.71% (oracle), and UNSW→2017 reaches 47.84% (oracle) at 4.99% FPR, so the
+inverted aggregate AUC there does not mean the scores carry no usable ordering
+at a looser budget.
+
+Four results matter:
+
+1. **Ranking and policy are separable, and on the best-ranking fold the policy
+   is the bottleneck.** 2018→2017 ranks at AUC 0.929 yet a single threshold
+   recovers 1.15% of attacks; reallocating the same budget by attack mass
+   recovers 25.01%. The detector already separates those attacks.
+2. **Equal shares per segment are not a free win.** They beat the single
+   threshold on the weak-ranking folds (0.98%→10.39% and 0.25%→10.90%) because
+   they stop one benign-heavy segment from setting the threshold for everyone,
+   but they *lose* on 2018→2017 (0.98% versus 1.15%) because 94% of attacks sit
+   in one port segment that needs more than an equal share.
+3. **A transported threshold has no FPR control.** The same rule that is strict
+   on the source alarms on 63.71% of 2017 benign flows for the UNSW-trained
+   model and recovers nothing at all in the reverse direction. The transported
+   row is the absence of an operating point, not a comparable one.
+4. **No policy rescues a broken ranking.** On UNSW→2017 the oracle reaches only
+   3.62% at a 1% budget, so that fold needs representation work, not thresholds.
+
+A per-segment rule is not a point on the global ROC curve: reallocating a fixed
+budget breaks global monotonicity in the score, so the conditional rule can
+reach recall that no single threshold attains. "Recall at 1% target FPR" quoted
+from one threshold therefore understates what is achievable and should be read
+as a property of the threshold, not of the model.
+
+Outputs: `reports/decision-policy/summary.md` and
+`experiments/decision-policy/*.json` (git-ignored). Regenerate the report from
+the saved JSON without refitting with
+`python scripts/diagnose_decision_policy.py --report-only`.
+
 ## 4. EFC experiments
 
 The EFC is a benign-only single-class detector. Its threshold is always the 1%
@@ -843,9 +910,15 @@ benign density. Source: `reports/efc/summary.md`.
 - Few-shot target adaptation: add `k` labelled target flows and measure
   AUC/F1/FPR versus `k`.
 - Per-dataset models and per-dataset thresholds instead of one combined model.
+  RF-12 shows that re-allocating a fixed budget across traffic segments is worth
+  more than either, and that the allocation — not the model — is what a single
+  transported threshold gets wrong.
 - Domain-invariant or environment-normalised features.
 - Target-domain recalibration of the EFC discretiser (diagnostic only; not
   pursued because the negative result is sufficient for this project).
+- Picking the segmenter and the per-segment budget policy on local benign data,
+  and measuring what a deployment-realistic prior (rather than the RF-12 oracle
+  allocation) recovers.
 
 ## 6. Artifacts and reproduction
 
@@ -926,10 +999,10 @@ python -m pytest -q
 
 ### Test status
 
-`python -m pytest -q` passes 38 tests, including schema validation, data
+`python -m pytest -q` passes 51 tests, including schema validation, data
 pipeline, split leakage, scorer behavior, external evaluation, the EFC
-experiment, the binary and attack-type correlation diagnostics, and the
-cross-dataset ablation helpers.
+experiment, the binary and attack-type correlation diagnostics, the
+cross-dataset ablation helpers, and the decision-policy benchmark.
 
 ## 7. Limitations and threats to validity
 

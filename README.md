@@ -87,6 +87,9 @@ python scripts/build_turkish_pdf.py
 
 # 11. Reverse-direction feature ablation (2018 -> 2017)
 python scripts/run_cross_dataset_ablation.py
+
+# 12. Decision-policy benchmark across the four transfer folds
+python scripts/diagnose_decision_policy.py
 ```
 
 Useful options:
@@ -257,6 +260,33 @@ logistic-regression baseline is also near random (AUC 0.507 ± 0.123 and
 from the choice of tree model. Train and calibrate on the deployment
 environment, or use domain adaptation.
 
+### Ranking versus decision policy
+
+Every figure above measures a single threshold transported from the source. That
+conflates two different failures, and [`reports/decision-policy/summary.md`](reports/decision-policy/summary.md)
+separates them by scoring the same model once per fold and varying only the rule
+that turns a score into an alarm. At a 1% target benign budget:
+
+| Fold | ROC-AUC | transported | single threshold | per-segment | budget allocated by attack mass |
+|---|---:|---:|---:|---:|---:|
+| 2018 → 2017 | 0.929 | 99.64% (36.07% FPR) | 1.15% | 0.98% | 25.01% |
+| 2017 → 2018 | 0.562 | 13.76% (6.06% FPR) | 0.98% | 10.39% | 15.30% |
+| 2017 → UNSW | 0.563 | 73.62% (63.71% FPR) | 0.25% | 10.90% | 10.75% |
+| UNSW → 2017 | 0.378 | 0.00% | 0.00% | 0.18% | 3.62% |
+
+Three things follow. First, on the fold that ranks best (2018 → 2017) the
+*policy* is the bottleneck: a single threshold recovers 1.15% of attacks while
+reallocating the same budget across destination-port segments by attack mass
+recovers 25%. Second, giving every segment an equal share is not a free win — it
+helps the weak-ranking folds and hurts the strong-ranking one, because 94% of
+2017 attacks sit on one port segment that needs more than an equal share. Third,
+a transported threshold has no FPR control at all: the same rule alarms on 63.7%
+of benign flows in one direction and recovers nothing in the other. Only the
+fourth fold is genuinely ranking-limited, where no policy reaches 4%.
+
+A conditional rule is not a point on the global ROC curve, so "recall at 1%
+target FPR" quoted from one threshold describes the threshold, not the model.
+
 ## External check: CSE-CIC-IDS2018
 
 A 4,000,000-row sample (400,000 reservoir-sampled rows per file, 5.54% attack)
@@ -421,6 +451,7 @@ src/flowclassifier/baselines.py   logistic-regression LODO baseline
 src/flowclassifier/efc_experiment.py  isolated benign-only EFC experiment
 src/flowclassifier/feature_label.py   feature-to-label correlation diagnostics
 src/flowclassifier/cross_dataset.py   cross-dataset dedup, split and feature-selection helpers
+src/flowclassifier/decision_policy.py decision rules, segmenters and budget allocation
 src/flowclassifier/report.py      run summary generation
 src/flowclassifier/cli.py         command line entry point
 scripts/build_efc_summary.py      aggregate EFC runs into reports/efc/summary.md
@@ -430,6 +461,7 @@ scripts/plot_feature_label_correlation.py  per-dataset correlation figures
 scripts/plot_attack_type_correlation.py    per-attack-family correlation figures
 scripts/run_lodo_feature_ablation.py       2017 -> UNSW feature-subset ablation
 scripts/run_cross_dataset_ablation.py      2018 -> 2017 feature-subset ablation
+scripts/diagnose_decision_policy.py        decision-policy benchmark across the four transfer folds
 requirements.txt                  pinned runtime and test dependencies
 requirements-efc.txt              optional EFC dependency (needs C++ build tools)
 tests/                            schema, pipeline, split-leakage, scorer tests

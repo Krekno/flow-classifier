@@ -14,6 +14,7 @@ a unit. Experiment IDs match the tables in
 | [`attack-type/`](attack-type/) | RF-9 attack-family correlation | `attack-type-correlation.md`, `.csv`, `attack-type-label-map.csv`, `figures/` |
 | [`lodo-feature-ablation/`](lodo-feature-ablation/) | RF-10 leave-one-dataset-out feature ablation (2017 to UNSW) | `lodo-feature-ablation-2017-to-unsw.md`, `figures/` |
 | [`cross-dataset-ablation/`](cross-dataset-ablation/) | RF-11 reverse-direction feature ablation (2018 to 2017) | `cross-dataset-ablation-2018-to-2017.md`, `figures/` |
+| [`decision-policy/`](decision-policy/) | RF-12 decision-policy benchmark across the four transfer folds | `summary.md` |
 | [`efc/`](efc/) | EFC-1 to EFC-4 benign-only Energy-based Flow Classifier | `summary.md`, `summary.json`, `latest.md`, `runs/` |
 | [`sunum/`](sunum/) | Figures used by `docs/SUNUM_TR.md` | `figures/` |
 
@@ -35,6 +36,10 @@ python scripts/plot_attack_type_correlation.py
 # lodo-feature-ablation and cross-dataset-ablation
 python scripts/run_lodo_feature_ablation.py
 python scripts/run_cross_dataset_ablation.py
+
+# decision-policy (report can be rebuilt without refitting)
+python scripts/diagnose_decision_policy.py
+python scripts/diagnose_decision_policy.py --report-only
 
 # efc
 python scripts/build_efc_summary.py
