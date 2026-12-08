@@ -176,6 +176,11 @@ def cmd_efc(args: argparse.Namespace) -> None:
         seed=args.seed,
         train_datasets=args.train_datasets,
         eval_datasets=args.eval_datasets,
+        train_dates=args.train_dates,
+        val_dates=args.val_dates,
+        test_dates=args.test_dates,
+        val_frac=args.val_frac,
+        include_train_date_attacks=args.include_train_attacks,
     )
     print(json.dumps(results["test"]["at_threshold"], indent=2, default=str))
 
@@ -295,6 +300,35 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         default=None,
         help="Restrict test rows to these datasets (LODO target)",
+    )
+    p.add_argument(
+        "--train-dates",
+        nargs="+",
+        default=None,
+        help="ISO dates whose benign flows are fitted (date-window mode)",
+    )
+    p.add_argument(
+        "--val-dates",
+        nargs="+",
+        default=None,
+        help="ISO dates used for threshold calibration",
+    )
+    p.add_argument(
+        "--test-dates",
+        nargs="+",
+        default=None,
+        help="ISO dates used for test rows",
+    )
+    p.add_argument(
+        "--val-frac",
+        type=float,
+        default=0.15,
+        help="Benign holdout fraction from the train dates (0 = in-sample)",
+    )
+    p.add_argument(
+        "--include-train-attacks",
+        action="store_true",
+        help="Add attack rows from the train dates to the test set",
     )
     p.set_defaults(func=cmd_efc)
 

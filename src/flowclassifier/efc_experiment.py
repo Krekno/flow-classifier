@@ -74,22 +74,33 @@ def _load_frame(path: str | Path) -> pd.DataFrame:
 
 
 def _sample(df: pd.DataFrame, n: int | None, seed: int) -> pd.DataFrame:
-    if n is None or len(df) <= n:
+    """Sample at most ``n`` rows; ``None`` or ``0`` means no cap."""
+    if n is None or n <= 0 or len(df) <= n:
         return df
     return df.sample(n=n, random_state=seed)
 
 
+def _sample_per_group(
+    df: pd.DataFrame, n: int | None, seed: int, column: str
+) -> pd.DataFrame:
+    """Cap rows per group so days or datasets stay represented."""
+    if n is None or n <= 0 or df.empty:
+        return df
+    parts = [
+        _sample(group, n, seed)
+        for _, group in df.groupby(column, observed=True)
+    ]
+    return pd.concat(parts) if parts else df
+
+
 def _sample_per_dataset(df: pd.DataFrame, n: int | None, seed: int) -> pd.DataFrame:
     """Cap rows per dataset so both domains stay represented."""
-    if n is None or df.empty:
-        return df
-    parts = [_sample(group, n, seed) for _, group in df.groupby("dataset", observed=True)]
-    return pd.concat(parts) if parts else df
+    return _sample_per_group(df, n, seed, "dataset")
 
 
 def _sample_balanced(df: pd.DataFrame, total: int, seed: int) -> pd.DataFrame:
     """Sample roughly ``total`` rows with equal weight per dataset."""
-    if df.empty:
+    if df.empty or total is None or total <= 0:
         return df
     names = list(df["dataset"].astype(str).unique())
     per_dataset = max(total // max(len(names), 1), 1)
@@ -140,6 +151,26 @@ def _to_score(energies: np.ndarray, benign_reference: np.ndarray) -> np.ndarray:
         return np.zeros_like(energies, dtype=np.float64)
     index = np.searchsorted(benign_reference, energies, side="right")
     return index / float(benign_reference.size)
+
+
+def _energies_for_frame(
+    classifier: Any,
+    df: pd.DataFrame,
+    reference: np.ndarray,
+    *,
+    chunk_rows: int = 200_000,
+) -> np.ndarray:
+    """Compute EFC energies in chunks to bound peak memory on large tests."""
+    frame = df.reset_index(drop=True)
+    energies = np.empty(len(frame), dtype=np.float64)
+    step = max(int(chunk_rows), 1)
+    for start in range(0, len(frame), step):
+        part = frame.iloc[start : start + step]
+        X = _impute(
+            prepare_features(part, sentinel=SENTINEL).astype("float64"), reference
+        )
+        energies[start : start + step] = _efc_energies(classifier, X)
+    return energies
 
 
 def _breakdown(
@@ -203,6 +234,11 @@ def run_efc_experiment(
     seed: int = 42,
     train_datasets: list[str] | None = None,
     eval_datasets: list[str] | None = None,
+    train_dates: list[str] | None = None,
+    val_dates: list[str] | None = None,
+    test_dates: list[str] | None = None,
+    val_frac: float = 0.15,
+    include_train_date_attacks: bool = False,
 ) -> dict[str, Any]:
     """Fit a benign-only EFC and evaluate it on a temporal split.
 
@@ -212,9 +248,16 @@ def run_efc_experiment(
     ``train_datasets`` / ``eval_datasets`` restrict the experiment to the
     named source/target domains, which is how the leave-one-dataset-out folds
     are expressed.  Leave them as ``None`` for the combined protocol.
+
+    Setting ``train_dates`` switches to a date-window protocol: benign flows
+    from those ISO dates are fitted, an optional ``val_frac`` holdout (or
+    ``val_dates``) calibrates the threshold, and ``test_dates`` plus attacks
+    from the fit dates form the test set.  With ``val_frac=0`` the threshold
+    is calibrated in-sample on the training benign energies.
     """
     start = time.time()
     split_col = SPLIT_COLUMNS[split]
+    date_mode = bool(train_dates)
     path = Path(data_path) if data_path else Path(cfg["paths"]["processed"]) / "dataset.parquet"
     if not path.exists():
         raise FileNotFoundError(f"Missing dataset: {path}")
@@ -227,30 +270,96 @@ def run_efc_experiment(
             if missing:
                 raise ValueError(f"Unknown {role} datasets: {missing}; available: {sorted(known)}")
 
-    train_benign = df[(df[split_col] == "train") & (df["binary_label"] == 0)].copy()
-    val_benign = df[(df[split_col] == "val") & (df["binary_label"] == 0)].copy()
-    val_attack = df[(df[split_col] == "val") & (df["binary_label"] == 1)].copy()
-    test = df[df[split_col] == "test"].copy()
-    del df
+    calibration = "holdout"
+    if date_mode:
+        if not 0.0 <= val_frac < 1.0:
+            raise ValueError(f"val_frac must be in [0, 1), got {val_frac}")
+        if val_dates and val_frac > 0:
+            raise ValueError("Pass either val_dates or val_frac > 0, not both")
 
-    if train_datasets:
-        train_benign = train_benign[train_benign["dataset"].isin(train_datasets)]
-        val_benign = val_benign[val_benign["dataset"].isin(train_datasets)]
-        val_attack = val_attack[val_attack["dataset"].isin(train_datasets)]
-    if eval_datasets:
-        test = test[test["dataset"].isin(eval_datasets)]
+        date_values = df["date"].astype(str).to_numpy()
+        known_dates = set(date_values)
+        requested = list(train_dates or []) + list(val_dates or []) + list(test_dates or [])
+        missing_dates = sorted(set(requested) - known_dates)
+        if missing_dates:
+            raise ValueError(
+                f"Unknown dates: {missing_dates}; available: {sorted(known_dates)}"
+            )
+
+        train_pool = df[
+            np.isin(date_values, train_dates) & (df["binary_label"] == 0)
+        ].copy()
+        if train_datasets:
+            train_pool = train_pool[train_pool["dataset"].isin(train_datasets)]
+
+        if val_dates:
+            val_mask = np.isin(date_values, val_dates)
+            val_benign = df[val_mask & (df["binary_label"] == 0)].copy()
+            val_attack = df[val_mask & (df["binary_label"] == 1)].copy()
+            if train_datasets:
+                val_benign = val_benign[val_benign["dataset"].isin(train_datasets)]
+                val_attack = val_attack[val_attack["dataset"].isin(train_datasets)]
+            fit_pool = train_pool
+            calibration = "dates"
+        elif val_frac > 0:
+            rng = np.random.default_rng(seed)
+            holdout = rng.random(len(train_pool)) < val_frac
+            val_benign = train_pool[holdout].copy()
+            fit_pool = train_pool[~holdout].copy()
+            val_attack = train_pool.iloc[0:0].copy()
+            calibration = "holdout"
+        else:
+            fit_pool = train_pool
+            val_benign = train_pool.copy()
+            val_attack = train_pool.iloc[0:0].copy()
+            calibration = "in_sample"
+
+        if test_dates:
+            test_mask = np.isin(date_values, test_dates)
+        else:
+            test_mask = ~df.index.isin(fit_pool.index)
+        if include_train_date_attacks:
+            test_mask = test_mask | (
+                np.isin(date_values, train_dates)
+                & (df["binary_label"].to_numpy() == 1)
+            )
+        test = df[test_mask].copy()
+        if eval_datasets:
+            test = test[test["dataset"].isin(eval_datasets)]
+
+        overlap = test.index.intersection(fit_pool.index)
+        if len(overlap):
+            raise ValueError(
+                f"Date-window test overlaps the fit pool on {len(overlap)} rows"
+            )
+        train_benign = fit_pool
+    else:
+        train_benign = df[(df[split_col] == "train") & (df["binary_label"] == 0)].copy()
+        val_benign = df[(df[split_col] == "val") & (df["binary_label"] == 0)].copy()
+        val_attack = df[(df[split_col] == "val") & (df["binary_label"] == 1)].copy()
+        test = df[df[split_col] == "test"].copy()
+
+        if train_datasets:
+            train_benign = train_benign[train_benign["dataset"].isin(train_datasets)]
+            val_benign = val_benign[val_benign["dataset"].isin(train_datasets)]
+            val_attack = val_attack[val_attack["dataset"].isin(train_datasets)]
+        if eval_datasets:
+            test = test[test["dataset"].isin(eval_datasets)]
+
+    del df
 
     if train_benign.empty or val_benign.empty or test.empty:
         raise ValueError(
-            f"Empty split for {split_col}: "
+            f"Empty split ({'date_window' if date_mode else split_col}): "
             f"train_benign={len(train_benign)}, val_benign={len(val_benign)}, "
             f"test={len(test)}"
         )
 
+    group_col = "date" if date_mode else "dataset"
     train_benign = _sample_balanced(train_benign, max_train_benign, seed)
-    val_benign = _sample_per_dataset(val_benign, max_eval_rows, seed)
-    val_attack = _sample_per_dataset(val_attack, max_eval_rows, seed)
-    test = _sample_per_dataset(test, max_eval_rows, seed)
+    val_benign = _sample_per_group(val_benign, max_eval_rows, seed, group_col)
+    val_attack = _sample_per_group(val_attack, max_eval_rows, seed, group_col)
+    test = _sample_per_group(test, max_eval_rows, seed, group_col)
 
     protocol_index = FEATURE_COLUMNS.index("protocol")
     EnergyBasedFlowClassifier = _require_efc()
@@ -261,7 +370,8 @@ def run_efc_experiment(
     y_train = np.zeros(len(X_train), dtype=np.int8)
 
     print(
-        f"[efc] split={split_col} train_benign={len(X_train):,} "
+        f"[efc] split={'date_window' if date_mode else split_col} "
+        f"train_benign={len(X_train):,} "
         f"val_benign={len(val_benign):,} val_attack={len(val_attack):,} "
         f"test={len(test):,}"
     )
@@ -281,10 +391,7 @@ def run_efc_experiment(
     print(f"[efc] fit completed in {fit_seconds:.1f}s")
 
     val_df = pd.concat([val_benign, val_attack], ignore_index=True)
-    X_val = _impute(
-        prepare_features(val_df, sentinel=SENTINEL).astype("float64"), reference
-    )
-    e_val = _efc_energies(classifier, X_val)
+    e_val = _energies_for_frame(classifier, val_df, reference)
     y_val = val_df["binary_label"].to_numpy(dtype=np.int8)
     benign_energies = np.sort(e_val[y_val == 0])
 
@@ -296,14 +403,17 @@ def run_efc_experiment(
     val_per_group = _per_group(val_df, s_val, threshold, "validation")
 
     test = test.reset_index(drop=True)
-    e_test = _efc_energies(
-        classifier,
-        _impute(prepare_features(test, sentinel=SENTINEL).astype("float64"), reference),
-    )
+    e_test = _energies_for_frame(classifier, test, reference)
     s_test = _to_score(e_test, benign_energies)
     y_test = test["binary_label"].to_numpy(dtype=np.int8)
     test_metrics = _metrics_at(y_test, s_test, threshold)
-    test_per_group = _per_group(test, s_test, threshold, f"combined_{split}")
+    test_per_group = _per_group(
+        test,
+        s_test,
+        threshold,
+        "date_window" if date_mode else f"combined_{split}",
+    )
+    test_per_group["by_date"] = _breakdown(test, s_test, threshold, "date")
 
     rf_baseline = None
     if rf_model:
@@ -320,10 +430,7 @@ def run_efc_experiment(
     external_path = Path(external) if external else None
     if external_path and external_path.exists():
         ext = _load_external(external_path, max_external_rows, seed)
-        e_ext = _efc_energies(
-            classifier,
-            _impute(prepare_features(ext, sentinel=SENTINEL).astype("float64"), reference),
-        )
+        e_ext = _energies_for_frame(classifier, ext, reference)
         y_ext = ext["binary_label"].to_numpy(dtype=np.int8)
         s_ext = _to_score(e_ext, benign_energies)
         oracle_threshold = float(np.quantile(s_ext[y_ext == 0], 1.0 - target_fpr))
@@ -357,7 +464,14 @@ def run_efc_experiment(
         source = "+".join(train_datasets) if train_datasets else "all"
         target = "+".join(eval_datasets) if eval_datasets else "all"
         fold_tag = f"_{source}_to_{target}"
-    version = datetime.now().strftime("%Y%m%d-%H%M%S") + f"_efc_{split}{fold_tag}"
+    date_tag = ""
+    if date_mode:
+        target_dates = "+".join(test_dates) if test_dates else "rest"
+        date_tag = f"_dates_{'+'.join(train_dates or [])}_to_{target_dates}"
+    version = (
+        datetime.now().strftime("%Y%m%d-%H%M%S")
+        + f"_efc_{split}{fold_tag}{date_tag}"
+    )
     output_dir = Path(out_dir) / version
     output_dir.mkdir(parents=True, exist_ok=True)
     report_path = Path(report_dir) / "runs" / f"{version}.md"
@@ -381,6 +495,14 @@ def run_efc_experiment(
         "metrics": test_metrics,
         "created": datetime.now().isoformat(timespec="seconds"),
         "seed": seed,
+        "mode": "date_window" if date_mode else "split",
+        "calibration": calibration,
+        "train_dates": list(train_dates) if date_mode else None,
+        "test_dates": list(test_dates) if date_mode else None,
+        "val_frac": val_frac if date_mode else None,
+        "include_train_date_attacks": (
+            include_train_date_attacks if date_mode else None
+        ),
     }
     joblib.dump(artifact, output_dir / "model.joblib", compress=3)
 
@@ -388,6 +510,14 @@ def run_efc_experiment(
         "version": version,
         "protocol": {
             "split": split_col,
+            "mode": "date_window" if date_mode else "split",
+            "calibration": calibration,
+            "train_dates": list(train_dates) if date_mode else None,
+            "test_dates": list(test_dates) if date_mode else None,
+            "val_frac": val_frac if date_mode else None,
+            "include_train_date_attacks": (
+                include_train_date_attacks if date_mode else None
+            ),
             "train_datasets": train_datasets or "all",
             "eval_datasets": eval_datasets or "all",
             "target_fpr": target_fpr,
@@ -437,22 +567,68 @@ def _markdown(results: dict[str, Any]) -> str:
     lines = [
         "# Energy-based Flow Classifier (EFC) experiment",
         "",
-        f"- Model: `efc` single-class, trained on benign flows only",
-        f"- Split: `{protocol['split']}`",
-        f"- Train datasets: `{protocol.get('train_datasets', 'all')}`, "
-        f"eval datasets: `{protocol.get('eval_datasets', 'all')}`",
-        f"- Training benign rows: {protocol['train_rows']:,}",
-        f"- Energy bins: {protocol['n_bins']}, pseudocount quantile: {protocol['cutoff_quantile']}",
-        f"- Threshold: {protocol['threshold']:.4f} (validation benign at {protocol['target_fpr']:.2%} FPR)",
-        f"- EFC internal cutoff: {protocol['efc_cutoff']:.4f}",
-        f"- Fit time: {protocol['fit_seconds']:.1f}s",
-        "",
-        "## Validation (threshold selection)",
+        "- Model: `efc` single-class, trained on benign flows only",
+    ]
+    if protocol.get("mode") == "date_window":
+        calibration_note = f"- Calibration: `{protocol.get('calibration')}`"
+        if protocol.get("calibration") == "holdout" and protocol.get("val_frac"):
+            calibration_note += f", {protocol['val_frac']:.0%} benign holdout"
+        if protocol.get("calibration") == "in_sample":
+            calibration_note += " (threshold is not held out)"
+        lines.extend(
+            [
+                f"- Fit dates (benign only): `{', '.join(protocol.get('train_dates') or [])}`",
+                calibration_note,
+                f"- Test dates: `{', '.join(protocol.get('test_dates') or [])}`"
+                + (
+                    ", plus attacks from the fit dates"
+                    if protocol.get("include_train_date_attacks")
+                    else ""
+                ),
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                f"- Split: `{protocol['split']}`",
+                f"- Train datasets: `{protocol.get('train_datasets', 'all')}`, "
+                f"eval datasets: `{protocol.get('eval_datasets', 'all')}`",
+            ]
+        )
+    lines.extend(
+        [
+            f"- Training benign rows: {protocol['train_rows']:,}",
+            f"- Energy bins: {protocol['n_bins']}, pseudocount quantile: {protocol['cutoff_quantile']}",
+            f"- Threshold: {protocol['threshold']:.4f} (validation benign at {protocol['target_fpr']:.2%} FPR)",
+            f"- EFC internal cutoff: {protocol['efc_cutoff']:.4f}",
+            f"- Fit time: {protocol['fit_seconds']:.1f}s",
+            "",
+            "## Validation (threshold selection)",
+        ]
+    )
+    if val["positives"] == 0:
+        val_row = (
+            f"| {val['threshold']:.4f} | — | — | — | {val['fpr']:.2%} | — | — |"
+        )
+    else:
+        val_row = (
+            f"| {val['threshold']:.4f} | {val['precision']:.3f} | "
+            f"{val['recall']:.3f} | {val['f1']:.3f} | {val['fpr']:.2%} | "
+            f"{_fmt(val['roc_auc'])} | {_fmt(val['pr_auc'])} |"
+        )
+    lines += [
         "",
         "| Threshold | Precision | Recall | F1 | FPR | ROC-AUC | PR-AUC |",
         "|---|---:|---:|---:|---:|---:|---:|",
-        f"| {val['threshold']:.4f} | {val['precision']:.3f} | {val['recall']:.3f} | "
-        f"{val['f1']:.3f} | {val['fpr']:.2%} | {_fmt(val['roc_auc'])} | {_fmt(val['pr_auc'])} |",
+        val_row,
+    ]
+    if val["positives"] == 0:
+        lines.append("")
+        lines.append(
+            "_Validation contains benign flows only; precision and recall are "
+            "undefined, so the row shows the 1% FPR calibration point._"
+        )
+    lines += [
         "",
         "## Test",
         "",
@@ -492,6 +668,24 @@ def _markdown(results: dict[str, Any]) -> str:
                     f"| {name} | {metrics['rows']:,} | {metrics['recall']:.3f} | "
                     f"{metrics['f1']:.3f} | {metrics['fpr']:.2%} | {metrics['roc_auc']:.4f} |"
                 )
+        lines.append("")
+
+    by_date = results["test"]["per_group"].get("by_date", [])
+    if by_date:
+        lines.extend(
+            [
+                "## Test by date",
+                "",
+                "| Date | Rows | Attacks | Recall | F1 | FPR | ROC-AUC |",
+                "|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for row in sorted(by_date, key=lambda item: str(item["name"])):
+            auc = "—" if row.get("roc_auc") is None else f"{row['roc_auc']:.4f}"
+            lines.append(
+                f"| {row['name']} | {row['rows']:,} | {row['positives']:,} | "
+                f"{row['recall']:.3f} | {row['f1']:.3f} | {row['fpr']:.2%} | {auc} |"
+            )
         lines.append("")
 
     families = results["test"]["per_group"].get("by_original_label", [])
